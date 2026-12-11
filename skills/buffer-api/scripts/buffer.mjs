@@ -7,8 +7,14 @@
 //
 // Environment:
 //   BUFFER_API_KEY            Buffer personal API key (required for any API call).
-//   BLOB_READ_WRITE_TOKEN     Vercel Blob read/write token (required only to upload or delete local media).
-//   BUFFER_TIMEZONE           IANA zone of "YYYY-MM-DD HH:MM" times when --tz is not given. Scheduling with
+//   Media store for local files (Buffer only takes public URLs), one of the two:
+//   BUFFER_R2_BUCKET          Cloudflare R2 bucket, uploaded to with `wrangler` (its `wrangler login`, or
+//   BUFFER_R2_PUBLIC_URL      CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID), and the bucket's public base URL.
+//   BUFFER_R2_PREFIX          optional key prefix inside the bucket (default: buffer/).
+//   BLOB_READ_WRITE_TOKEN     Vercel Blob read/write token, used with the `vercel` CLI.
+//   BUFFER_MEDIA              optional: r2 or vercel forces a store; by default R2 when the two R2 variables are set
+//                             and wrangler is installed, otherwise Vercel Blob.
+//   BUFFER_TIMEZONE          IANA zone of "YYYY-MM-DD HH:MM" times when --tz is not given. Scheduling with
 //                             --at needs one of the two; reads fall back to the machine's zone for display.
 //   BUFFER_SECONDARY_TIMEZONE optional second IANA zone shown next to the local time in plans.
 //   BUFFER_QUEUE_LIMIT        optional: scheduled posts per channel the account's Buffer plan allows. With it, the
@@ -63,7 +69,8 @@ function apiKey() {
   if (!k) fail('missing environment variable BUFFER_API_KEY; create a key at https://publish.buffer.com/settings/api and export it (see Prerequisites in SKILL.md)', 3);
   return k;
 }
-const redact = (s) => { const k = (process.env.BUFFER_API_KEY || '').trim(); const t = (process.env.BLOB_READ_WRITE_TOKEN || '').trim(); let r = String(s); if (k) r = r.split(k).join('[key]'); if (t) r = r.split(t).join('[token]'); return r; };
+const SECRETS = ['BUFFER_API_KEY', 'BLOB_READ_WRITE_TOKEN', 'CLOUDFLARE_API_TOKEN'];
+const redact = (s) => { let r = String(s); for (const name of SECRETS) { const v = (process.env[name] || '').trim(); if (v) r = r.split(v).join(`[${name}]`); } return r; };
 
 // ---------- time zones ----------
 // Zone used to read and write "YYYY-MM-DD HH:MM" times. Scheduling requires an explicit one (--tz or BUFFER_TIMEZONE).
@@ -160,10 +167,34 @@ export function fmtLocal(date, tz = displayTz()) {
 const utf16 = (s) => String(s || '').length;
 const igLength = (s) => utf16(s) + (String(s || '').match(/\n/g) || []).length; // on Instagram each line break counts 2
 
-// ---------- media: Vercel Blob ----------
+// ---------- media: Cloudflare R2 or Vercel Blob ----------
+// Buffer only takes public URLs. R2 is used when BUFFER_R2_BUCKET and BUFFER_R2_PUBLIC_URL are set and wrangler is
+// installed (it authenticates with `wrangler login` or CLOUDFLARE_API_TOKEN); otherwise Vercel Blob with
+// BLOB_READ_WRITE_TOKEN and the vercel CLI. BUFFER_MEDIA=r2|vercel forces one.
+const slash = (s) => (s && !s.endsWith('/') ? `${s}/` : s);
+const R2 = {
+  bucket: (process.env.BUFFER_R2_BUCKET || '').trim(),
+  publicUrl: slash((process.env.BUFFER_R2_PUBLIC_URL || '').trim()),
+  prefix: slash((process.env.BUFFER_R2_PREFIX ?? 'buffer/').trim().replace(/^\/+/, '')),
+};
+// R2 serves the content type recorded at upload; without it a file goes out as application/octet-stream.
+const MIME = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif', '.mp4': 'video/mp4', '.m4v': 'video/x-m4v', '.mov': 'video/quicktime' };
+const hasWrangler = () => !spawnSync('wrangler', ['--version'], { encoding: 'utf8' }).error;
+function mediaStore() {
+  const forced = (process.env.BUFFER_MEDIA || '').trim().toLowerCase();
+  if (forced && !['r2', 'vercel'].includes(forced)) fail(`BUFFER_MEDIA must be r2 or vercel, not "${forced}"`);
+  const store = forced || (R2.bucket && R2.publicUrl && hasWrangler() ? 'r2' : 'vercel');
+  if (store === 'r2' && !(R2.bucket && R2.publicUrl)) fail('uploading to R2 needs BUFFER_R2_BUCKET and BUFFER_R2_PUBLIC_URL (see Prerequisites in SKILL.md)');
+  return store;
+}
+function wrangler(args) {
+  const r = spawnSync('wrangler', args, { encoding: 'utf8', maxBuffer: 16e6 });
+  if (r.error) fail(`wrangler not found: ${r.error.message}`, 1);
+  return r;
+}
 function blobToken() {
   const t = (process.env.BLOB_READ_WRITE_TOKEN || '').trim();
-  if (!t) fail('missing environment variable BLOB_READ_WRITE_TOKEN (Vercel Blob read/write token; needed to upload or delete local media). Use --url with an already public URL to skip uploads', 2);
+  if (!t) fail('no media store for local files: set BUFFER_R2_BUCKET and BUFFER_R2_PUBLIC_URL (Cloudflare R2, with wrangler) or BLOB_READ_WRITE_TOKEN (Vercel Blob, with the vercel CLI). Use --url with an already public URL to skip uploads', 2);
   return t;
 }
 function vercel(args) {
@@ -171,30 +202,62 @@ function vercel(args) {
   if (r.error) fail(`vercel CLI not found: ${r.error.message}`, 1);
   return r;
 }
+// Size and modification time identify a local file: the same unchanged file is uploaded once and its URL reused by
+// every post (one video for Instagram, TikTok and YouTube, or a --check followed by the real run).
+const fileSig = (file) => { const st = fs.statSync(file); return `${st.size}:${Math.round(st.mtimeMs)}`; };
+export const blobPosts = (b) => b.postIds || (b.postId ? [b.postId] : []);
 export function blobPut(file) {
-  blobToken();
+  const relFile = rel(path.resolve(file)); const sig = fileSig(file);
+  const known = registry().blobs.find(b => b.file === relFile && b.sig === sig);
+  if (known) return known.url;
   const ext = path.extname(file).toLowerCase();
   const base = path.basename(file, ext).toLowerCase().replace(/[^a-z0-9-]+/g, '-').slice(0, 40);
   const name = `buffer-${base}-${Date.now().toString(36)}${ext}`;
-  const tmp = path.join(os.tmpdir(), name); fs.copyFileSync(file, tmp);
-  const r = vercel(['blob', 'put', tmp, '--access', 'public']); fs.rmSync(tmp, { force: true });
-  const m = /(https:\/\/[^\s]+\.blob\.vercel-storage\.com\/[^\s]+)/.exec((r.stdout || '') + (r.stderr || ''));
-  if (r.status !== 0 || !m) throw new CliError(`vercel blob put failed: ${redact(String(r.stderr || r.stdout)).slice(0, 300)}`, 1);
-  registry((reg) => { reg.blobs.push({ url: m[1], file: rel(path.resolve(file)), uploadedAt: new Date().toISOString(), postId: null }); });
-  return m[1];
+  let entry;
+  if (mediaStore() === 'r2') {
+    const key = R2.prefix + name;
+    const r = wrangler(['r2', 'object', 'put', `${R2.bucket}/${key}`, '--file', path.resolve(file), '--content-type', MIME[ext] || 'application/octet-stream', '--remote']);
+    if (r.status !== 0) throw new CliError(`wrangler r2 object put failed: ${redact(String(r.stderr || r.stdout)).slice(0, 300)}`, 1);
+    entry = { url: R2.publicUrl + key, store: 'r2', bucket: R2.bucket, key };
+  } else {
+    blobToken();
+    const tmp = path.join(os.tmpdir(), name); fs.copyFileSync(file, tmp);
+    const r = vercel(['blob', 'put', tmp, '--access', 'public']); fs.rmSync(tmp, { force: true });
+    const m = /(https:\/\/[^\s]+\.blob\.vercel-storage\.com\/[^\s]+)/.exec((r.stdout || '') + (r.stderr || ''));
+    if (r.status !== 0 || !m) throw new CliError(`vercel blob put failed: ${redact(String(r.stderr || r.stdout)).slice(0, 300)}`, 1);
+    entry = { url: m[1], store: 'vercel' };
+  }
+  registry((reg) => { reg.blobs.push({ ...entry, file: relFile, sig, uploadedAt: new Date().toISOString(), postIds: [] }); });
+  return entry.url;
 }
+// Deletes a file from the store it was uploaded to (recorded in the registry; for an unknown URL, the configured R2
+// public URL decides) and drops it from the registry.
 export function blobDel(url) {
-  const r = vercel(['blob', 'del', url]);
-  if (r.status !== 0 && !/not found/i.test(r.stderr || '')) throw new CliError(`vercel blob del failed: ${redact(String(r.stderr)).slice(0, 200)}`, 1);
-  registry((reg) => { reg.blobs = reg.blobs.filter(b => b.url !== url); });
+  const b = registry().blobs.find(x => x.url === url) || {};
+  const r2 = b.store === 'r2' ? { bucket: b.bucket, key: b.key } : !b.store && R2.publicUrl && url.startsWith(R2.publicUrl) ? { bucket: R2.bucket, key: url.slice(R2.publicUrl.length) } : null;
+  if (r2) {
+    const r = wrangler(['r2', 'object', 'delete', `${r2.bucket}/${r2.key}`, '--remote']);
+    if (r.status !== 0 && !/not found|does not exist/i.test((r.stderr || '') + (r.stdout || ''))) throw new CliError(`wrangler r2 object delete failed: ${redact(String(r.stderr || r.stdout)).slice(0, 200)}`, 1);
+  } else {
+    const r = vercel(['blob', 'del', url]);
+    if (r.status !== 0 && !/not found/i.test(r.stderr || '')) throw new CliError(`vercel blob del failed: ${redact(String(r.stderr)).slice(0, 200)}`, 1);
+  }
+  registry((reg) => { reg.blobs = reg.blobs.filter(x => x.url !== url); });
 }
-// Registry of uploaded media and the post that uses each file. Lives in BUFFER_STATE_DIR (keep it out of git).
+// Registry of uploaded media and the posts that use each file. Lives in BUFFER_STATE_DIR (keep it out of git).
 function registry(mutator) {
   const reg = fs.existsSync(REGISTRY) ? JSON.parse(fs.readFileSync(REGISTRY, 'utf8')) : { blobs: [] };
+  for (const b of reg.blobs) if (!b.postIds) { b.postIds = b.postId ? [b.postId] : []; delete b.postId; }
   if (mutator) { mutator(reg); fs.mkdirSync(STATE_DIR, { recursive: true }); fs.writeFileSync(REGISTRY, JSON.stringify(reg, null, 2) + '\n'); }
   return reg;
 }
-const linkBlob = (url, postId) => registry((reg) => { const b = reg.blobs.find(x => x.url === url); if (b) b.postId = postId; });
+const linkBlob = (url, postId) => registry((reg) => { const b = reg.blobs.find(x => x.url === url); if (b && !b.postIds.includes(postId)) b.postIds.push(postId); });
+// Unlinks a deleted post and deletes the files it was the last user of; a file shared with other posts stays.
+function unlinkPost(id) {
+  const gone = registry().blobs.filter(b => blobPosts(b).includes(id) && blobPosts(b).length === 1).map(b => b.url);
+  registry((reg) => { for (const b of reg.blobs) b.postIds = b.postIds.filter(x => x !== id); });
+  for (const u of gone) blobDel(u);
+}
 
 function ffprobe(file) {
   const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration,size:stream=codec_type,codec_name,width,height,r_frame_rate', '-of', 'json', file], { encoding: 'utf8' });
@@ -311,6 +374,10 @@ function planSummary(b, flags) {
   };
 }
 const POST_FIELDS = 'id status channelId channelService text dueAt sentAt createdAt schedulingType shareMode externalLink error{message supportUrl} assets{__typename source thumbnail ... on VideoAsset{video{durationMs width height thumbnailOffset}}}';
+// Channel metadata (Instagram type and feed, YouTube title, category and privacy, AI flags): read by `post get` and resent by `post edit`.
+const META_FIELDS = `metadata{__typename ... on InstagramPostMetadata{type shouldShareToFeed isAiGenerated firstComment}
+    ... on YoutubePostMetadata{title privacy isAiGenerated madeForKids category{categoryId}}
+    ... on TiktokPostMetadata{title isAiGenerated}}`;
 async function createPost(input) {
   const d = await gql(`mutation($i:CreatePostInput!){createPost(input:$i){... on PostActionSuccess{post{${POST_FIELDS}}} ${ERR_FRAGMENT}}}`, { i: input });
   return unwrap(d.createPost, 'PostActionSuccess').post;
@@ -339,13 +406,12 @@ async function cmdPostCreate(flags) {
   if (b.problems.length) fail(`the plan has ${b.problems.length} problem(s); fix them before continuing`, 2);
   if (flags.check) {
     // Real validation: draft + read + delete. Publishes nothing.
+    // The uploaded media stays registered without a post: the real run reuses it, and media cleanup deletes it after
+    // 24 h if nothing used it.
     const urls = uploadAll(b.media);
-    let post;
-    try { post = await createPost({ ...b.input, saveToDraft: true, assets: assetsFor(b.media, urls, b.thumbOffset, null, flags['alt-text']) }); }
-    finally { if (!post) for (const [i, m] of b.media.entries()) if (m.file) blobDel(urls[i]); }
+    const post = await createPost({ ...b.input, saveToDraft: true, assets: assetsFor(b.media, urls, b.thumbOffset, null, flags['alt-text']) });
     const back = await getPost(post.id); await deletePost(post.id);
-    for (const [i, m] of b.media.entries()) if (m.file) blobDel(urls[i]);
-    out({ check: 'ok', server: { status: back.status, schedulingType: back.schedulingType, assets: back.assets }, cleanup: 'test draft and media deleted' });
+    out({ check: 'ok', server: { status: back.status, schedulingType: back.schedulingType, assets: back.assets }, cleanup: 'test draft deleted; the uploaded media stays registered for the real run (media cleanup deletes it after 24 h if unused)' });
     if (back.schedulingType !== b.input.schedulingType) log(`warning: Buffer switched publishing to "${back.schedulingType}"`);
     return;
   }
@@ -353,17 +419,14 @@ async function cmdPostCreate(flags) {
   const urls = uploadAll(b.media);
   let post;
   try { post = await createPost({ ...b.input, assets: assetsFor(b.media, urls, b.thumbOffset, null, flags['alt-text']) }); }
-  catch (e) { for (const [i, m] of b.media.entries()) if (m.file) blobDel(urls[i]); throw e; }
+  catch (e) { for (const [i, m] of b.media.entries()) if (m.file && !blobPosts(registry().blobs.find(x => x.url === urls[i]) || {}).length) blobDel(urls[i]); throw e; }
   for (const [i, m] of b.media.entries()) if (m.file) linkBlob(urls[i], post.id);
   if (post.schedulingType && post.schedulingType !== b.input.schedulingType) log(`warning: Buffer switched publishing to "${post.schedulingType}": it will need the mobile app`);
   out({ created: true, id: post.id, status: post.status, schedulingType: post.schedulingType, dueAt: post.dueAt, local: fmtLocal(post.dueAt, b.tz), media: urls });
 }
 
 // editPost replaces the whole post: text, assets and channel metadata must be sent again even when only the time changes.
-const EDIT_FIELDS = `assets{__typename source ... on VideoAsset{video{thumbnailOffset}}}
-  metadata{__typename ... on InstagramPostMetadata{type shouldShareToFeed isAiGenerated firstComment}
-    ... on YoutubePostMetadata{title privacy isAiGenerated madeForKids category{categoryId}}
-    ... on TiktokPostMetadata{title isAiGenerated}}`;
+const EDIT_FIELDS = `assets{__typename source ... on VideoAsset{video{thumbnailOffset}}} ${META_FIELDS}`;
 function editInputFrom(cur) {
   const m = cur.metadata || {}; const metadata = {};
   if (m.__typename === 'InstagramPostMetadata') metadata.instagram = { type: m.type, shouldShareToFeed: m.shouldShareToFeed, isAiGenerated: m.isAiGenerated, ...(m.firstComment ? { firstComment: m.firstComment } : {}) };
@@ -400,7 +463,7 @@ async function cmdPostDelete(id, flags) {
   if (cur.status === 'sent') log('warning: the post was already sent; deleting it in Buffer does NOT remove it from the social network');
   if (!flags.yes) { log('rehearsal: repeat with --yes to delete'); return; }
   await deletePost(id);
-  const reg = registry(); for (const b of reg.blobs.filter(x => x.postId === id)) blobDel(b.url);
+  unlinkPost(id);
   out({ deleted: id });
 }
 
@@ -419,7 +482,7 @@ async function cmdDoctor(flags) {
     if (QUEUE_LIMIT && sched >= QUEUE_LIMIT - 2) report.warnings.push(`${c.service}: queue almost full (${queueCount(sched)})`);
   }
   if (tz && a.timezone !== tz) report.warnings.push(`account in ${a.timezone}; scheduling uses ${tz}`);
-  const orphans = registry().blobs.filter(b => !b.postId);
+  const orphans = registry().blobs.filter(b => !blobPosts(b).length);
   if (orphans.length) report.warnings.push(`${orphans.length} uploaded file(s) without an associated post: buffer media cleanup`);
   report.quota = lastRate; out(report);
   if (report.channels.some(c => !c.ok)) process.exitCode = 1;
@@ -469,19 +532,27 @@ async function cmdIdeas(sub, flags) {
 async function cmdMedia(sub, rest, flags) {
   if (sub === 'list') { out({ registry: rel(REGISTRY), ...registry() }); return; }
   if (sub === 'put') { const f = rest[0] || fail('usage: buffer media put <file>'); if (!fs.existsSync(f)) fail(`${f} does not exist`); out({ url: blobPut(path.resolve(f)), note: 'recorded without a post; media cleanup deletes it if unused' }); return; }
+  if (sub === 'del') {
+    const u = rest[0] || fail('usage: buffer media del <url> --yes'); const b = registry().blobs.find(x => x.url === u);
+    if (b && blobPosts(b).length) fail(`${u} is used by post(s) ${blobPosts(b).join(', ')}: media cleanup deletes it once they are sent or deleted`, 2);
+    out({ plan: { delete: u, registered: !!b } });
+    if (!flags.yes) { log('rehearsal: repeat with --yes to delete'); return; }
+    blobDel(u); out({ deleted: u }); return;
+  }
   if (sub === 'cleanup') {
     const reg = registry(); const plan = [];
     for (const b of reg.blobs) {
-      if (!b.postId) { const ageH = (Date.now() - new Date(b.uploadedAt)) / 36e5; plan.push({ ...b, action: ageH > 24 ? 'delete (no post for more than 24 h)' : 'keep (recently uploaded, no post)', del: ageH > 24 }); continue; }
-      let st; try { st = (await getPost(b.postId)).status; } catch (e) { st = /NotFound|not found/i.test(e.message) ? 'deleted' : `unknown (${e.message.slice(0, 60)})`; }
-      const del = st === 'sent' || st === 'deleted';
-      plan.push({ ...b, post_status: st, action: del ? 'delete' : st === 'error' ? 'keep (post with an error, can be retried)' : 'keep (pending publication)', del });
+      if (!blobPosts(b).length) { const ageH = (Date.now() - new Date(b.uploadedAt)) / 36e5; plan.push({ ...b, action: ageH > 24 ? 'delete (no post for more than 24 h)' : 'keep (recently uploaded, no post)', del: ageH > 24 }); continue; }
+      const sts = [];
+      for (const id of blobPosts(b)) { try { sts.push((await getPost(id)).status); } catch (e) { sts.push(/NotFound|not found/i.test(e.message) ? 'deleted' : `unknown (${e.message.slice(0, 60)})`); } }
+      const del = sts.every(x => x === 'sent' || x === 'deleted');
+      plan.push({ ...b, post_status: sts.join(', '), action: del ? 'delete' : sts.includes('error') ? 'keep (post with an error, can be retried)' : 'keep (pending publication)', del });
     }
     out(plan.map(({ del, ...x }) => x));
     if (!flags.yes) { if (plan.some(p => p.del)) log('rehearsal: repeat with --yes to delete the marked ones'); return; }
     let n = 0; for (const p of plan.filter(x => x.del)) { blobDel(p.url); n++; } out({ deleted: n }); return;
   }
-  fail('usage: buffer media list | put <file> | cleanup [--yes]');
+  fail('usage: buffer media list | put <file> | del <url> [--yes] | cleanup [--yes]');
 }
 async function cmdRaw(rest, flags) {
   const q = rest.join(' ') || (flags.file ? fs.readFileSync(String(flags.file), 'utf8') : fail('usage: buffer raw \'query{…}\' [--vars \'{…}\'] (mutations with --yes)'));
@@ -504,10 +575,12 @@ const HELP = `buffer: Buffer API CLI (see SKILL.md)
   post edit <id> [--at … --tz …] [--text …|--text-file f] --yes · post delete <id> --yes
   metrics post <id> · metrics aggregate [--channel x] [--since d] [--until d]
   ideas list · ideas create --title … [--text …] --yes
-  media list · media put <file> · media cleanup [--yes]
+  media list · media put <file> · media del <url> --yes · media cleanup [--yes]
   raw 'query{…}' [--vars '{…}']
 
-Environment: BUFFER_API_KEY (required for API calls), BLOB_READ_WRITE_TOKEN (to upload local media),
+Environment: BUFFER_API_KEY (required for API calls); to upload local media, BUFFER_R2_BUCKET and
+  BUFFER_R2_PUBLIC_URL (Cloudflare R2 with wrangler; BUFFER_R2_PREFIX, default buffer/) or BLOB_READ_WRITE_TOKEN
+  (Vercel Blob with the vercel CLI), BUFFER_MEDIA=r2|vercel to force one;
   BUFFER_TIMEZONE (zone of --at when --tz is absent), BUFFER_SECONDARY_TIMEZONE (optional),
   BUFFER_QUEUE_LIMIT (optional: scheduled posts per channel the plan allows, for warnings),
   BUFFER_YOUTUBE_CATEGORY (YouTube category id when --category is absent),
@@ -523,7 +596,7 @@ async function main() {
     case 'queue': await cmdQueue(flags); break;
     case 'posts': if (c2 && c2 !== 'list') fail(HELP); await cmdPostsList(flags); break;
     case 'post':
-      if (c2 === 'get') { const p = await getPost(rest[0] || fail('usage: buffer post get <id>')); out({ ...p, local: fmtLocal(p.dueAt, displayTz(flags)) }); }
+      if (c2 === 'get') { const p = await getPost(rest[0] || fail('usage: buffer post get <id>'), META_FIELDS); out({ ...p, local: fmtLocal(p.dueAt, displayTz(flags)) }); }
       else if (c2 === 'create') await cmdPostCreate(flags);
       else if (c2 === 'edit') await cmdPostEdit(rest[0], flags);
       else if (c2 === 'delete') await cmdPostDelete(rest[0], flags);

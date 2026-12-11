@@ -32,8 +32,8 @@ never requests or prints the account's email.
 |---|---|
 | `account`, `channels` | `whoami`, `doctor`, `channels` |
 | `posts` (filter `status`, `channelIds`, `dueAt`; cursor pagination) | `queue`, `posts list` |
-| `post` | `post get`, `metrics post` |
-| `dailyPostingLimits` | `post create` plan |
+| `post` (with channel metadata) | `post get`, `metrics post` |
+| `dailyPostingLimits` | `post create` plan (YouTube can still reject a Short within its figure: see the pitfalls in `safe-operations.md`) |
 | `createPost` with `saveToDraft` | `post create --check`, `--draft` |
 | Scheduled `createPost` (`customScheduled`) | `post create --yes` |
 | `editPost` (full post: text, assets, metadata) | `post edit` |
@@ -92,15 +92,28 @@ figure the user declares in `BUFFER_QUEUE_LIMIT`.
 
 - No upload endpoint: Buffer receives a public URL and downloads it when the
   post is created (reads duration and size) and again when publishing. A URL
-  that expires or is deleted before then makes the publication fail. The CLI
-  uploads local files to Vercel Blob (`vercel blob put --access public`)
-  with `BLOB_READ_WRITE_TOKEN`; the file is public at that URL until it is
-  deleted.
+  that expires or is deleted before then makes the publication fail.
+- Where the CLI uploads local files (`blobPut`): Cloudflare R2 when
+  `BUFFER_R2_BUCKET` and `BUFFER_R2_PUBLIC_URL` are set and `wrangler` is
+  installed (`wrangler r2 object put <bucket>/<prefix><file> --remote`, with
+  the file's content type, so the bucket serves `image/jpeg` or `video/mp4`
+  and not `application/octet-stream`); otherwise Vercel Blob (`vercel blob
+  put --access public`) with `BLOB_READ_WRITE_TOKEN`. `BUFFER_MEDIA=r2|vercel`
+  forces one. Each upload gets a unique name and is public at its URL until
+  it is deleted. The registry records the store and the key of each file,
+  so `media del` and `media cleanup` delete it from where it lives once its
+  posts are sent, freeing the space. A JPEG in a public R2 bucket behind a
+  custom domain answers 200 with its content type and full size, with or
+  without a browser user agent (checked 2026-12-09).
 - Instagram ([Buffer's Instagram guide](https://support.buffer.com/articles/using-instagram-with-buffer-YSjg2dXFV8)):
   a Reel of 5 seconds to 15 minutes and up to 300 MB; a Story video of 3 to
-  60 seconds. The CLI checks the Reel figures and accepts up to 20 items in
-  a carousel, Instagram's own limit. Text, a link, stickers or music turn a
-  Story into a notification.
+  60 seconds. The CLI checks the Reel figures. A carousel takes up to 20
+  items (`--files`, `--type post`), Instagram's own limit, and its images
+  must be JPEG, the only image format Instagram takes (`schedule-social-piece`,
+  when installed, converts PNG slides). A 10-slide carousel of 1080 × 1350
+  JPEGs passes `--check` and is scheduled with `schedulingType` automatic
+  (checked 2026-11-19). Text, a link, stickers or music turn a Story into a
+  notification.
 - TikTok ([Buffer's TikTok guide](https://support.buffer.com/articles/using-tiktok-with-buffer-oGEroY9Of2)):
   a video of 3 seconds to 10 minutes and up to 1 GB, 5 hashtags per post.
   The CLI checks the duration and warns about the hashtags.

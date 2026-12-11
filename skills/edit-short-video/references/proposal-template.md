@@ -47,7 +47,7 @@ One line of 2 to 4 words below the face, key word in the accent. Sections where 
 
 ## Sound
 
-- Music: <yes or no>; character: <mood, energy, BPM, instrumentation>; candidates from `find-video-audio`: <list with license>
+- Music: <yes or no>; character: <mood, energy, BPM, instrumentation>; candidates: <list with source and license>
 - SFX: <list per moment: time, type, catalog file>
 - Voice: normalization to -14 LUFS, cleanup <yes or no and why>
 
@@ -61,13 +61,13 @@ In a visual video:
 - **Source.** The voice recording (`source/recording/<file>`, with its duration) or "no voice", and `script.md`.
 - **Proposed cut.** With voice-over, the same table without the "Shot" column: the best reading of each sentence and what was removed. A piece where nobody speaks has no cut; the section is the screen table, and the resulting duration is the sum of its last column:
 
-  | Scene | Exact text | Characters read | Lead visual and seconds it needs | Duration |
-  |---|---|---|---|---|
-  | 1 Hook | "..." | 30 | label struck out, 0.6 | 3.0 |
-  | 2 | "..." | 44 | figure counting up, 1.0 | 4.5 |
+  | Scene | Exact text | Words read | Lead visual and seconds it needs | Arrives | Duration |
+  |---|---|---|---|---|---|
+  | 1 Hook | "..." | 8 | label struck out, 0.6 | (frame 0) | 3.1 |
+  | 2 | "..." | 13 | the label becomes the source window, line marked, 0.6 | as an object | 4.8 |
 
   The duration of a scene follows "Without voice" in `visual-video.md`, and `scripts/verify-scenes.py` checks it once the project is built.
-- **Layer map.** One row per scene: its lead visual and what it does, its text, how it arrives (from behind or from the side) and its sounds.
+- **Layer map.** One row per scene: its lead visual and what it does, its text, how it arrives (from behind, from the side or as an object) and its sounds.
 - **Space map.** Not part of the proposal: it runs at the visual test, on frames of the built composition.
 - **Subtitles.** With voice-over, the same section without the face: default position, sections where a key phrase replaces the subtitle. Without voice: "none".
 - **Showpiece effects.** Only giant typography and the dynamic zoom into a window apply; the others need the creator on camera.

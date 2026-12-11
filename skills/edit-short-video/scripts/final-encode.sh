@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Writes the deliverable from a HyperFrames render in a single encode: speed (pitch intact), loudness and the export preset.
 # Preset: H.264 High, 30 fps, 8-bit 4:2:0, BT.709, about 11 Mbps (peak 20), keyframe every second, AAC 256 kbps at 48 kHz,
-# moov at the front. Loudness: two loudnorm passes to the target, true peak target -1.5 dBTP, measured on the sped-up audio.
+# moov at the front. Loudness: two loudnorm passes to the target, true peak target -1.5 dBTP, measured on the sped-up audio,
+# then a limiter at about -3 dBFS run at 192 kHz, which catches the inter-sample peaks linear loudnorm lets through.
 # Usage: final-encode.sh <render.mp4> <output.mp4> [--speed 1.1] [--target -14]     (--speed 1 keeps the normal speed)
 # Then measures the output with loudness.sh. Exit code: 0 written and in range, 1 failed or out of range, 2 wrong arguments.
 set -uo pipefail
-usage() { sed -n '2,6p' "$0" | sed 's/^# //'; }
+usage() { sed -n '2,7p' "$0" | sed 's/^# //'; }
 case "${1:-}" in -h|--help) usage; exit 0;; esac
 if [ $# -lt 2 ]; then usage; exit 2; fi
 in="$1"; out="$2"; shift 2
@@ -31,7 +32,7 @@ import sys, json; d = json.loads(sys.argv[1])
 print("measured_I=%s:measured_TP=%s:measured_LRA=%s:measured_thresh=%s:offset=%s:linear=true" % (d["input_i"], d["input_tp"], d["input_lra"], d["input_thresh"], d["target_offset"]))' "$m") || exit 1
 mkdir -p "$(dirname "$out")"
 ffmpeg -nostdin -y -hide_banner -loglevel error -i "$in" \
-  -filter_complex "[0:v]setpts=PTS/$speed,fps=30[v];[0:a]atempo=$speed,$norm:$measured,aresample=48000[a]" -map "[v]" -map "[a]" \
+  -filter_complex "[0:v]setpts=PTS/$speed,fps=30[v];[0:a]atempo=$speed,$norm:$measured,aresample=192000,alimiter=limit=0.708:attack=1:release=50:level=false,aresample=48000[a]" -map "[v]" -map "[a]" \
   -c:v libx264 -profile:v high -preset slow -b:v 11M -maxrate 20M -bufsize 22M -g 30 -pix_fmt yuv420p \
   -color_primaries bt709 -color_trc bt709 -colorspace bt709 \
   -c:a aac -b:a 256k -ar 48000 -ac 2 -movflags +faststart "$out" || { echo "final-encode: the encode failed" >&2; exit 1; }

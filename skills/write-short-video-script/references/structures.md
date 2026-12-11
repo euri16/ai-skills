@@ -91,6 +91,7 @@ The creator is not on camera: motion graphics scenes, with screenshots, b-roll o
 - With no narration, the script is what gets written on screen: one idea per screen, a headline of up to 8 words and at most one supporting line, written to be read once (budget in `pacing.md`). The music marks the rhythm.
 - Every beat is a scene with one lead visual that does something: a figure that counts, a document with its key line marked, a label that gets struck out, steps that get their check. A beat with nothing to show is cut or merged.
 - The hook is frame 0: the headline and its image are understood in silence in about a second. No title card.
+- If the brand guide defines an illustrated character of the creator, it is their only presence, usually at the close next to the CTA. It is not a talking avatar and does not lip-sync.
 
 An announcement or a finding, the most common case:
 
@@ -100,7 +101,7 @@ An announcement or a finding, the most common case:
 4. Stance: what the creator would do with it, or what is still unknown. Without a stance the piece is only a headline.
 5. Payoff and CTA on the closing screen.
 
-Other shapes that fit the format: a comparison (the two things side by side, then the verdict), steps (one screen per step, arriving from the side), a single figure explained (the number, what it measures, what it means for the viewer).
+Other shapes that fit the format: a comparison (the two things side by side, then the verdict), steps (one screen per step, arriving from the side), a single figure explained (the number, what it measures, what it means for the viewer), and the visual explainer, built like the educational talking head with the metaphor animated instead of told: each beat is a transformation of the same visual world (an object that fills, splits or changes state), not a new scene.
 
 ## Re-hooks that work
 
@@ -121,6 +122,7 @@ What does not re-hook: a cut without new content, a zoom, a sound effect, anothe
 - **Position:** by default, one sentence right after the payoff, and the video ends there (a brand guide that closes its videos another way wins). A CTA before the payoff interrupts the promise the person stayed for; anything after the CTA is an outro.
 - **A single CTA.** A chained "Like, share and follow" is an anti-pattern.
 - **Which one.** Instagram names watch time, likes and sends as its main signals, with sends weighing somewhat more with non-followers. No platform data shows that asking for a send produces more sends, so a send CTA ("send it to whoever is planning this", "pass it to your team") is a recommendation for pieces someone would really forward, not a lever on reach.
+- **Follow.** When a follow fits the piece better than a send, use the follow line the voice guide defines, if it has one. It is the preferred line, not a fixed closing: the user decides per piece.
 - Saves come from steps, templates, checklists and examples; shares, from identifiable opinions and surprising results (editorial observation, no study).
 - Asking to "comment a word, number or emoji" counts as engagement bait on Instagram. An open question the creator wants to answer is fine.
 

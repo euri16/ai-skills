@@ -7,7 +7,7 @@ Generation is done with Codex (`codex exec`) and its image tool. The prompt can 
 `scripts/generate.sh <folder> <prompt.txt> <output1.png> [output2.png ...] [-- image1 image2 ...]`
 
 - The prompt goes through standard input: `-i` of `codex exec` accepts several images and swallows whatever comes after, so a prompt passed as an argument after the images does not arrive.
-- It runs in the working folder with `-s workspace-write`, so it writes only there.
+- It runs in the working folder with `-s workspace-write`, so it writes only there. On Linux, Codex's sandbox leaves empty `.agents`, `.aws`, `.codex` and `.git` folders there; the script removes the ones the run created.
 - The script stops before running Codex if the folder, the prompt file or an attached image is missing. Sometimes Codex finishes without saving (it cuts off halfway); the script detects it because an output file is missing, exits with an error and keeps Codex's log in the folder: read it and relaunch.
 - It takes one to several minutes per image: run it in the background and move on to something else.
 
@@ -55,7 +55,7 @@ The background follows from how the element will be blended (`compose-effects.md
 |---|---|---|
 | Emits light, or is light and translucent (fire, sparks, flashes, white smoke, steam, a flour puff) | Pure black (`#000000`), with the template above | Screen mode: the black disappears |
 | Dark and translucent (dark smoke, a shadow, dust) | Pure white (`#FFFFFF`): the template above with the background changed | Multiply mode: the white disappears |
-| Opaque (an object, a prop, confetti pieces, a texture patch) | One plain color the element does not contain, with the template below | Cut out with `design-reel-cover/scripts/cutout.py --model isnet-general-use` |
+| Opaque (an object, a prop, confetti pieces, a texture patch) | One plain color the element does not contain, with the template below | Cut out with `design-reel-cover/scripts/cutout.py --model isnet-general-use` when that skill is installed; otherwise delivered on its plain background |
 
 ```
 Use your image generation tool ($imagegen) to CREATE a new photorealistic image, <width>x<height>:
@@ -65,7 +65,7 @@ No people, no text, no logos, no brand names.
 Save as <name>.png in the current directory. Do not modify any other file and do not finish until the file exists.
 ```
 
-The cutout runs with `uv` from the `design-reel-cover` skill, with the general model because the script's default one is trained for people:
+When the `design-reel-cover` skill is installed, the cutout runs with its script through `uv`, with the general model because the script's default one is trained for people; without it, the element is delivered on its plain background and whoever uses it cuts it out:
 
 ```bash
 uv run --python 3.11 --with "rembg[cpu]" python <skills>/design-reel-cover/scripts/cutout.py <work>/<name>.png <work>/<name>-cut.png --model isnet-general-use

@@ -2,9 +2,9 @@
 """Materialize the cut master of a piece: clip.mp4 with the chosen material joined in order, and cut.json.
 
 Usage:
-  python3 build-cut.py master <piece> --vf FILTER [--out DIR] [--takes-dir DIR] [--analysis-dir DIR]
-  python3 build-cut.py single <piece> <cuts.json> --vf FILTER --words WORDS_JSON [--out DIR]
-  python3 build-cut.py single <piece> <cuts.json> --voice-only --words WORDS_JSON [--out DIR]
+  python3 build-cut.py master <piece> --vf FILTER [--hold-start S] [--out DIR] [--takes-dir DIR] [--analysis-dir DIR]
+  python3 build-cut.py single <piece> <cuts.json> --vf FILTER (--words WORDS_JSON | --analysis-dir DIR) [--hold-start S] [--out DIR]
+  python3 build-cut.py single <piece> <cuts.json> --voice-only (--words WORDS_JSON | --analysis-dir DIR) [--hold-start S] [--out DIR]
   python3 build-cut.py video <cut.json> <out_dir> --vf FILTER [--clips 05,06]
 
 --vf is the framing filter that leaves the image at the master size: the canvas (1080x1920) times the largest scale the
@@ -12,21 +12,32 @@ composition applies to the camera, taken from the original and never above it. F
 for punch-ins up to 120 % from a 4K original, or "scale=1080:1920:flags=lanczos" for a 1080x1920 original; a crop goes
 before the scale ("crop=w:h:x:y,scale=...").
 
-master (recording by sentences) reads <piece>/edit/takes/sentences.json (each row with "chosen", its "cuts" and, if
-analyze-video's cuts.py wrote it, its "voice") and <piece>/edit/analysis/takes.json (every attempt of every clip, with its
-words), cuts each chosen take from the original in source/recording/ and writes <out>/clip.mp4 and <out>/cut.json
-(default out: edit/project). Optional fields of a row: "pause" (seconds of silence the script asks for after the
-sentence) and "vf" (a framing for that row instead of --vf).
+master (recording by sentences, from the takes flow of the analyze-video skill) reads <piece>/edit/takes/sentences.json
+(each row with "file", "chosen", its "cuts" and, if analyze-video's cuts.py wrote it, its "voice") and
+<piece>/edit/analysis/takes.json (every attempt of every clip, with its words), cuts each chosen take from the original in
+source/recording/ and writes <out>/clip.mp4 and <out>/cut.json (default out: edit/project). Optional fields of a row:
+"pause" (seconds of silence the script asks for after the sentence), "vf" (a framing for that row instead of --vf) and
+"take_file" ({"<take number>": "<file>"}, the file of each take that comes from another clip than the row's "file").
 
-single (one continuous take) reads a cut list and the take's words.json (per-word times from analyze-video) and writes
-the same clip.mp4 and cut.json. cuts.json, with times in seconds of the original:
+single (a cut list) reads a cut list and the per-word times of the recording and writes the same clip.mp4 and cut.json.
+It serves one continuous take, and also a recording by sentences cut without analyze-video's takes flow: each segment
+can name its own file. cuts.json, with times in seconds of the original:
   {"file": "<name in source/recording/>",
    "segments": [{"start": 0.42, "end": 3.10, "sentence": "..."}, {"start": 3.62, "end": 7.90, "sentence": "..."}]}
-Optional fields of a segment: "part", "vf" and "voice" ([start, end] of the voice, for a segment without words).
+Optional fields of a segment: "file" (instead of the top-level one), "part", "vf" and "voice" ([start, end] of the voice,
+for a segment without words). The per-word times come from --words (one words.json, for a cut list of one file) or from
+--analysis-dir (DIR/<file name without extension>/words.json for each file). A words.json is a list of
+{"word": "...", "start": s, "end": s} in seconds of its file, from any speech-to-text with word timestamps (analyze-video
+writes it).
 
 single --voice-only (the voice-over of a visual video, which has no camera take) reads the same cut list and words.json,
 uses only the audio of the recording (an audio file, or a video whose image is ignored) and writes voice.wav instead of
 clip.mp4, with the same cut.json. It takes no --vf, and "vf" in a segment is an error.
+
+--hold-start S holds the first frame of the first segment for S seconds (whole frames) in silence before it, for when the
+take has no still image of its own to give the first word its 0.4 s from frame 0 (the opening rule of "Cut" in SKILL.md).
+The hold is real video (the frame cloned inside the encode, never through an image); every time after it shifts by S and
+cut.json records it as "hold", so verify-cut.py does not count it as a frozen image.
 
 video rebuilds, video only, the segments listed in cut.json with another framing (the split view sections, the intro),
 each with exactly the frames of the master, so they match it frame by frame. One file per segment: <out_dir>/seg-<clip>.mp4.
@@ -42,7 +53,7 @@ Rules (edit-short-video/references/hyperframes-recipes.md, "Cut master"):
 - Every frame comes from the video itself; nothing goes through PNG or JPG.
 
 cut.json, times in seconds of the master (30 fps):
-  master: the file the times refer to, "clip.mp4" or "voice.wav".
+  master: the file the times refer to, "clip.mp4" or "voice.wav"; hold: the seconds of the held first frame (0 without one).
   segments[]: clip, part, sentence, file, take, cut (instant of the image change), start and end (the cut of the take;
   end is what counts for subtitles and sounds), voice_start, voice_end, pause (silence after end, until the next cut),
   source {file, from, frames} and words [{w, t0, t1}].
@@ -119,6 +130,28 @@ def cut_segment(src, start, frames, vf, out, audio=True):
     open(stamp, "w").write(key)
 
 
+def hold_segment(src, start, frames, vf, out):
+    """The first frame of src at `start`, framed with vf, held for `frames` frames, with silent PCM audio (or a silent WAV of
+    that length when vf is None)."""
+    dur = frames / FPS
+    silence = ["-f", "lavfi", "-t", f"{dur:.6f}", "-i", f"anullsrc=r={SR}:cl=stereo"]
+    if vf is None:
+        run(["ffmpeg", "-v", "error", "-y"] + silence + ["-af", f"atrim=end_sample={round(dur * SR)}", "-c:a", "pcm_s16le", out])
+        return
+    run(["ffmpeg", "-v", "error", "-y", "-ss", f"{start:.4f}", "-i", src] + silence +
+        ["-filter_complex", f"[0:v]{vf},fps={FPS},trim=end_frame=1,tpad=stop_mode=clone:stop={frames - 1},setpts=PTS-STARTPTS[v];"
+                            f"[1:a]atrim=0:{dur:.6f}[a]", "-map", "[v]", "-map", "[a]"] + ENC + ["-c:a", "pcm_s16le", "-ac", "2", out])
+    got = frame_count(out)
+    if got != frames:
+        fail(f"{os.path.basename(out)} came out with {got} frames instead of {frames}")
+
+
+def take_file(row, k):
+    """File of take k of a row: the row's own, or the one "take_file" gives (the takes of one sentence can come from
+    several clips)."""
+    return row.get("take_file", {}).get(str(k), row["file"])
+
+
 def load(path, what):
     if not os.path.exists(path):
         fail(f"{what} not found: {path}")
@@ -163,51 +196,70 @@ def plan_master(args):
         n = round((cut_out - cut_in) * FPS)
         if n <= 0:
             fail(f"sentence {row['clip']}: the cut of {label} is empty ({cut_in} to {cut_out})")
+        take_ids = [int(k) for k in label.split()[1].split("+")]
         pause = round(row.get("pause", 0) * FPS)
         post = 0
         if pause:
             still = row.get("final", {}).get(label, {}).get("still_pause")
             if still is None:
                 fail(f"sentence {row['clip']} asks for a pause and its take has no measured stillness: run cuts.py")
-            free = free_after(row["file"], cut_in + n / FPS)
+            free = free_after(take_file(row, take_ids[0]), cut_in + n / FPS)
             post = max(0, math.floor(min(row["pause"], still, free) * FPS + 1e-6))
             if post < 0.8 * pause:
                 print(f"warning: sentence {row['clip']} asks for a {row['pause']:.2f} s pause and {label} only stays still "
                       f"{min(still, free):.2f} s: no pause, the take is cut when the voice ends", file=sys.stderr)
                 post = 0
         cut_end = cut_in + n / FPS
-        take_ids = [int(k) for k in label.split()[1].split("+")]
         for k in take_ids:
-            if (row["file"], k) not in by_take:
-                fail(f"sentence {row['clip']}: take {k} of {row['file']} is not in takes.json")
-        words = [w for k in take_ids for w in by_take[(row["file"], k)]["words"] if w["start"] < cut_end and w["end"] > cut_in]
-        plan.append({"clip": row["clip"], "part": row.get("part"), "sentence": row.get("sentence"), "file": row["file"],
+            if (take_file(row, k), k) not in by_take:
+                fail(f"sentence {row['clip']}: take {k} of {take_file(row, k)} is not in takes.json")
+        words = [w for k in take_ids for w in by_take[(take_file(row, k), k)]["words"] if w["start"] < cut_end and w["end"] > cut_in]
+        plan.append({"clip": row["clip"], "part": row.get("part"), "sentence": row.get("sentence"), "file": take_file(row, take_ids[0]),
                      "label": label, "cut_in": cut_in, "n": n, "post": post, "vf": row.get("vf", args.vf), "words": words,
                      "voice": voice_of(row.get("voice", {}).get(label), words, cut_in, cut_end, f"sentence {row['clip']}")})
     return piece, plan
 
 
 def plan_single(args):
-    """One plan entry per segment of the cut list of a continuous take."""
+    """One plan entry per segment of a cut list: one continuous take, or segments of several files."""
     piece = os.path.abspath(args.piece)
     spec = load(args.cuts_json, "cut list")
-    all_words = load(args.words, "words.json")
     if not spec.get("segments"):
         fail("the cut list has no segments")
-    plan, last_end = [], None
+    words_of = {}
+
+    def words_for(name):
+        if name not in words_of:
+            if args.words:
+                if len(files) > 1:
+                    fail("the cut list uses several files and --words gives the words of one: use --analysis-dir")
+                words_of[name] = load(args.words, "words.json")
+            else:
+                words_of[name] = load(os.path.join(args.analysis_dir, os.path.splitext(name)[0], "words.json"),
+                                      f"words.json of {name}")
+        return words_of[name]
+
+    files = set()
     for k, seg in enumerate(spec["segments"], 1):
+        name = seg.get("file", spec.get("file"))
+        if not name:
+            fail(f"segment {k} has no \"file\" and the cut list has no top-level \"file\"")
+        files.add(name)
+    plan, last = [], {}
+    for k, seg in enumerate(spec["segments"], 1):
+        name = seg.get("file", spec.get("file"))
         cut_in, cut_out = float(seg["start"]), float(seg["end"])
         n = round((cut_out - cut_in) * FPS)
         if n <= 0:
             fail(f"segment {k}: empty range ({cut_in} to {cut_out})")
-        if last_end is not None and cut_in < last_end:
-            fail(f"segment {k} starts at {cut_in} s, before the end of the previous one ({last_end} s)")
-        last_end = cut_out
+        if len(files) == 1 and name in last and cut_in < last[name]:
+            fail(f"segment {k} starts at {cut_in} s, before the end of the previous one ({last[name]} s)")
+        last[name] = cut_out
         if args.voice_only and "vf" in seg:
             fail(f"segment {k} has a \"vf\" and --voice-only writes no image")
         cut_end = cut_in + n / FPS
-        words = [w for w in all_words if w["start"] < cut_end and w["end"] > cut_in]
-        plan.append({"clip": f"{k:02d}", "part": seg.get("part"), "sentence": seg.get("sentence"), "file": spec["file"],
+        words = [w for w in words_for(name) if w["start"] < cut_end and w["end"] > cut_in]
+        plan.append({"clip": f"{k:02d}", "part": seg.get("part"), "sentence": seg.get("sentence"), "file": name,
                      "label": "single", "cut_in": cut_in, "n": n, "post": 0,
                      "vf": None if args.voice_only else seg.get("vf", args.vf), "words": words,
                      "voice": voice_of(seg.get("voice"), words, cut_in, cut_end, f"segment {k}")})
@@ -224,12 +276,22 @@ def build(args, piece, plan):
     os.makedirs(seg_dir, exist_ok=True)
     voice_only = getattr(args, "voice_only", False)
     ext = "wav" if voice_only else "mkv"
-    segments, frame = [], 0                             # frame: master frame where the segment starts
+    hold = round((args.hold_start or 0) * FPS)
+    if hold < 0:
+        fail("--hold-start cannot be negative")
+    parts = []                                          # the files joined into the master, in order, with their frames
+    if hold:
+        first = plan[0]
+        path = os.path.join(seg_dir, f"hold.{ext}")
+        hold_segment(os.path.join(rec_dir, first["file"]), first["cut_in"], hold, first["vf"], path)
+        parts.append((path, hold))
+    segments, frame = [], hold                          # frame: master frame where the segment starts
     for p in plan:
         cut_in, n, voice = p["cut_in"], p["n"], p["voice"]
         total = n + p["post"]
         src = os.path.join(rec_dir, p["file"])
         cut_segment(src, cut_in, total, p["vf"], os.path.join(seg_dir, f"seg-{p['clip']}.{ext}"))
+        parts.append((os.path.join(seg_dir, f"seg-{p['clip']}.{ext}"), total))
         start = frame / FPS
         segments.append({
             "clip": p["clip"], "part": p["part"], "sentence": p["sentence"], "file": p["file"], "take": p["label"],
@@ -249,36 +311,39 @@ def build(args, piece, plan):
     if voice_only:
         # Audio only: each WAV segment already has its exact samples, so they are joined as they are
         inputs, graph = [], ""
-        for k, s in enumerate(segments):
-            inputs += ["-i", os.path.join(seg_dir, f"seg-{s['clip']}.wav")]
+        for k, (path, _) in enumerate(parts):
+            inputs += ["-i", path]
             graph += f"[{k}:a]"
-        graph += f"concat=n={len(segments)}:v=0:a=1[a]"
+        graph += f"concat=n={len(parts)}:v=0:a=1[a]"
         run(["ffmpeg", "-v", "error", "-y"] + inputs + ["-filter_complex", graph, "-map", "[a]",
                                                         "-c:a", "pcm_s16le", "-ar", str(SR), "-ac", "2", master])
         got, want = sample_count(master), round(frame / FPS * SR)
         if got != want:
             fail(f"voice.wav has {got} samples and the cut adds up to {want}")
-        write_cut(out_dir, name, frame, segments)
+        write_cut(out_dir, name, frame, segments, hold)
         return
     # Join with the concat filter: each segment enters with its exact frames and its audio cut to the same duration
     inputs, graph = [], ""
-    for k, s in enumerate(segments):
-        total = s["source"]["frames"]
-        inputs += ["-i", os.path.join(seg_dir, f"seg-{s['clip']}.mkv")]
+    for k, (path, total) in enumerate(parts):
+        inputs += ["-i", path]
         graph += (f"[{k}:v]setpts=PTS-STARTPTS,trim=end_frame={total},setpts=N/{FPS}/TB[v{k}];"
                   f"[{k}:a]asetpts=PTS-STARTPTS,apad,atrim=0:{total / FPS:.6f}[a{k}];")
-    graph += "".join(f"[v{k}][a{k}]" for k in range(len(segments))) + f"concat=n={len(segments)}:v=1:a=1[v][a]"
+    graph += "".join(f"[v{k}][a{k}]" for k in range(len(parts))) + f"concat=n={len(parts)}:v=1:a=1[v][a]"
     run(["ffmpeg", "-v", "error", "-y"] + inputs + ["-filter_complex", graph, "-map", "[v]", "-map", "[a]"] + ENC +
         ["-c:a", "aac", "-b:a", "192k", "-ar", str(SR), master])
     got = frame_count(master)
     if got != frame:
         fail(f"clip.mp4 has {got} frames and the cut adds up to {frame}")
-    write_cut(out_dir, name, frame, segments)
+    write_cut(out_dir, name, frame, segments, hold)
 
 
-def write_cut(out_dir, name, frame, segments):
-    json.dump({"master": name, "fps": FPS, "frames": frame, "duration": round(frame / FPS, 4), "segments": segments},
-              open(os.path.join(out_dir, "cut.json"), "w"), ensure_ascii=False, indent=1)
+def write_cut(out_dir, name, frame, segments, hold):
+    json.dump({"master": name, "fps": FPS, "frames": frame, "duration": round(frame / FPS, 4), "hold": round(hold / FPS, 4),
+               "segments": segments}, open(os.path.join(out_dir, "cut.json"), "w"), ensure_ascii=False, indent=1)
+    first = segments[0]["words"][0]["t0"] if segments[0]["words"] else segments[0]["voice_start"]
+    if first < 0.4 - 1e-6:
+        print(f"warning: the first word starts at {first:.2f} s of the master, under the 0.4 s of the opening rule: start the "
+              f"first segment earlier on a still image, or use --hold-start {0.4 - first:.2f}", file=sys.stderr)
     pauses = [s for s in segments if s["pause"] > 0.3]
     print(f"{name} {frame / FPS:.2f} s, {frame} frames, {len(segments)} segments"
           + (", pauses: " + ", ".join(f"{s['clip']} {s['pause']:.2f} s" for s in pauses) if pauses else ""))
@@ -306,6 +371,7 @@ p_master = sub.add_parser("master")
 p_master.add_argument("piece")
 p_master.add_argument("--vf", required=True)
 p_master.add_argument("--out")
+p_master.add_argument("--hold-start", type=float, default=0)
 p_master.add_argument("--takes-dir")
 p_master.add_argument("--analysis-dir")
 p_single = sub.add_parser("single")
@@ -313,8 +379,11 @@ p_single.add_argument("piece")
 p_single.add_argument("cuts_json")
 p_single.add_argument("--vf")
 p_single.add_argument("--voice-only", action="store_true")
-p_single.add_argument("--words", required=True)
+words_src = p_single.add_mutually_exclusive_group(required=True)
+words_src.add_argument("--words")
+words_src.add_argument("--analysis-dir")
 p_single.add_argument("--out")
+p_single.add_argument("--hold-start", type=float, default=0)
 p_video = sub.add_parser("video")
 p_video.add_argument("cut_json")
 p_video.add_argument("out_dir")

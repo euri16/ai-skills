@@ -21,8 +21,9 @@ body{font-family:var(--font-text),Helvetica,Arial,sans-serif;color:var(--text)}
 #glow-a{left:600px;top:-600px;background:radial-gradient(closest-side,var(--accent),transparent);opacity:.2}
 #glow-b{left:-600px;top:1400px;background:radial-gradient(closest-side,var(--mid),transparent);opacity:.22}
 
-/* Track 3: one scene at a time. The stage is the area a scene may fill: the safe zone, left of the button column */
-.scene{position:absolute;inset:0}
+/* Tracks 3 and 2, alternating: one scene at a time, two only while a transition runs. The stage is the area a scene
+   may fill: the safe zone, left of the button column */
+.scene{position:absolute;inset:0;overflow:hidden}
 .stage{position:absolute;left:108px;right:150px;top:210px;bottom:240px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:44px}
 .voiced .stage{bottom:680px}                 /* with voice-over the scene ends at y 1240 and leaves the subtitle zone free */
 .kicker{font:700 40px/1 var(--font-text);letter-spacing:2px;color:var(--light)}
@@ -32,7 +33,9 @@ body{font-family:var(--font-text),Helvetica,Arial,sans-serif;color:var(--text)}
 .support{font:600 58px/1.18 var(--font-text);color:var(--text)}
 .note{font:600 40px/1.2 var(--font-text);color:var(--text);opacity:.8}
 .headline em,.payoff em,.support em{font-style:normal;color:var(--accent)}
+.words em{color:var(--text)}                  /* the accent of a word-by-word block lights up once the screen is read */
 .w{display:inline-block}
+.morph-box{position:absolute;left:0;top:0;width:100px;height:100px;transform-origin:0 0;opacity:0;pointer-events:none}
 
 /* Lead visuals: one per scene, each acts once at data-act seconds after its scene starts */
 .strike{position:relative;font:700 72px/1 var(--font-text);color:var(--bg);background:var(--light);padding:22px 40px;border-radius:26px}
@@ -48,23 +51,33 @@ body{font-family:var(--font-text),Helvetica,Arial,sans-serif;color:var(--text)}
 .row.dim{opacity:.5}
 .row .mark{position:absolute;inset:0;background:rgba(var(--accent-rgb),.3);box-shadow:inset 8px 0 0 var(--accent)}
 .row b{position:relative;font-weight:500}
+.shot{position:relative;overflow:hidden}                       /* a real screenshot, already cropped to what matters */
+.shot-in{position:relative;transform-origin:0 0}
+.shot-in img{display:block;width:100%}
+.shot .frame{position:absolute;border:6px solid var(--accent);border-radius:14px;box-shadow:0 0 0 9999px rgba(var(--bg-rgb),.35);opacity:0}
 .steps{display:flex;flex-direction:column;gap:26px;align-self:stretch}
 .step{display:flex;align-items:center;gap:26px;background:var(--light);color:var(--bg);font:700 60px/1.1 var(--font-text);padding:26px 34px;border-radius:26px}
 .tick{flex:none;width:64px;height:64px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center}
 .tick svg{display:block}
+.meter{align-self:stretch}
+.meter .track{height:30px;border-radius:15px;background:rgba(255,255,255,.15);overflow:hidden}
+.meter .track i{display:block;height:100%;background:var(--accent);border-radius:15px;transform-origin:0 50%;transform:scaleX(0)}
+.meter .ends{margin-top:22px;display:flex;justify-content:space-between;font:600 40px/1.2 var(--font-text);color:var(--light)}
+.card-img{width:822px;max-height:620px;border-radius:26px;overflow:hidden;box-shadow:0 30px 60px rgba(0,0,0,.35)}
+.card-img img{display:block;width:100%}
 
 /* Track 4: subtitles, only with voice-over ("Subtitles" in references/hyperframes-recipes.md) */
 .cap{position:absolute;left:50%;transform:translateX(-50%);bottom:530px;max-width:880px;background:rgba(var(--bg-rgb),.80);color:var(--text);border-radius:24px;padding:18px 38px;font:700 64px/1.1 var(--font-text);text-align:center;white-space:nowrap;opacity:0}
 .k{color:var(--accent)}
 </style></head><body>
-<div id="root" data-composition-id="main" data-start="0" data-duration="20.5" data-width="1080" data-height="1920" data-fps="30">
+<div id="root" data-composition-id="main" data-start="0" data-duration="20.2" data-width="1080" data-height="1920" data-fps="30">
 
-  <div id="backdrop" class="clip" data-start="0" data-duration="20.5" data-track-index="0">
+  <div id="backdrop" class="clip" data-start="0" data-duration="20.2" data-track-index="0">
     <div id="glow-a" class="glow" data-layout-allow-overflow></div><div id="glow-b" class="glow" data-layout-allow-overflow></div>
   </div>
 
   <!-- Scene 1, the hook: complete on screen within 2 s, its first block and first word already there on frame 0 -->
-  <div id="s1" class="scene clip" data-start="0" data-duration="3" data-track-index="3" data-visual-seconds="0.6">
+  <div id="s1" class="scene clip" data-start="0" data-duration="3.8" data-track-index="3" data-visual-seconds="0.6">
     <div class="stage">
       <div class="kicker">Kitchen test</div>
       <h1 class="headline read words">A cup of flour is <em>not</em> a weight</h1>
@@ -72,33 +85,33 @@ body{font-family:var(--font-text),Helvetica,Arial,sans-serif;color:var(--text)}
     </div>
   </div>
 
-  <!-- Scene 2, a number climbing to its final value -->
-  <div id="s2" class="scene clip" data-start="3" data-duration="4.5" data-track-index="3" data-visual-seconds="1">
+  <!-- Scene 2, the source: the struck label becomes the window ("object"), where the real log has its key line marked -->
+  <div id="s2" class="scene clip" data-start="3.1" data-duration="5.3" data-track-index="2" data-visual-seconds="0.6" data-transition="object">
     <div class="stage">
-      <div id="s2-lead" class="figure" data-act="0.6" data-kind="count" data-from="120" data-to="158"><span class="num">158</span><small>g</small></div>
-      <p class="support read">The same cup, scooped <em>straight from the bag</em>.</p>
-    </div>
-  </div>
-
-  <!-- Scene 3, the source: the real document in the brand window, its key line marked, and where it comes from -->
-  <div id="s3" class="scene clip" data-start="7.5" data-duration="5" data-track-index="3" data-visual-seconds="0.6">
-    <div class="stage">
-      <div class="win">
+      <div class="win lead">
         <div class="bar"><i></i><i></i><i></i><span>test-log.txt</span></div>
         <div class="rows">
           <div class="row dim"><b>Spooned and leveled</b><b>124 g</b></div>
-          <div id="s3-lead" class="row read" data-act="1.1" data-kind="mark"><span class="mark"></span><b>Scooped from the bag</b><b>158 g</b></div>
+          <div id="s2-lead" class="row read" data-act="1.1" data-kind="mark"><span class="mark"></span><b>Scooped from the bag</b><b>158 g</b></div>
         </div>
       </div>
       <p class="note read">One scale, one morning, five cups each.</p>
     </div>
   </div>
 
-  <!-- Scene 4, steps at the same level as each other: it arrives from the side -->
-  <div id="s4" class="scene clip" data-start="12.5" data-duration="3" data-track-index="3" data-visual-seconds="0.6" data-transition="side">
+  <!-- Scene 3, a number climbing to its final value; it arrives from behind, the default -->
+  <div id="s3" class="scene clip" data-start="7.9" data-duration="4.9" data-track-index="3" data-visual-seconds="1.2">
+    <div class="stage">
+      <div id="s3-lead" class="figure" data-act="0.8" data-kind="count" data-from="120" data-to="158"><span class="num">158</span><small>g</small></div>
+      <p class="support read words">The same cup, scooped <em>straight from the bag</em>.</p>
+    </div>
+  </div>
+
+  <!-- Scene 4, steps at the same level as each other: the camera moves sideways to the next table -->
+  <div id="s4" class="scene clip" data-start="12.1" data-duration="3.8" data-track-index="2" data-visual-seconds="0.6" data-transition="side">
     <div class="stage">
       <div class="pill">Do this</div>
-      <div id="s4-lead" class="steps read" data-act="1" data-kind="check">
+      <div id="s4-lead" class="steps read" data-act="0.9" data-kind="check">
         <div class="step"><span class="tick"><svg width="36" height="36" viewBox="0 0 36 36"><path d="M7 19 L15 27 L29 10" stroke="var(--on-accent)" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Tare the bowl</div>
         <div class="step"><span class="tick"><svg width="36" height="36" viewBox="0 0 36 36"><path d="M7 19 L15 27 L29 10" stroke="var(--on-accent)" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Pour to 125 g</div>
       </div>
@@ -106,7 +119,7 @@ body{font-family:var(--font-text),Helvetica,Arial,sans-serif;color:var(--text)}
   </div>
 
   <!-- Scene 5, the close: the payoff and the call to action, then the hard cut -->
-  <div id="s5" class="scene clip" data-start="15.5" data-duration="5" data-track-index="3" data-visual-seconds="0">
+  <div id="s5" class="scene clip" data-start="15.4" data-duration="4.8" data-track-index="3" data-visual-seconds="0">
     <div class="stage">
       <h2 class="payoff read words">Weigh it. <em>Same bread</em> every time.</h2>
       <p class="support read">Save this for your next bake.</p>
@@ -115,14 +128,21 @@ body{font-family:var(--font-text),Helvetica,Arial,sans-serif;color:var(--text)}
 
 </div>
 <script>
-var ENTER = 0.45, EXIT = 0.2;                       // scene entry and exit, in seconds
+var OVERLAP = {behind:0.5, side:0.7, object:0.7};    // seconds two scenes share the screen during each transition
+var STEP = {word:0.11, block:0.28}, HOOK = {word:0.04, block:0.15};   // the chain reveal; the hook builds faster
 var tl = gsap.timeline({paused:true});
 var root = document.getElementById('root'), total = +root.dataset.duration;
 var scenes = [].slice.call(document.querySelectorAll('.scene'));
+var css = getComputedStyle(document.documentElement);
+var ACCENT = css.getPropertyValue('--accent').trim(), TEXT = css.getPropertyValue('--text').trim();
+var lang = document.documentElement.lang || undefined;
+function q(sel, el){ return (el || document).querySelector(sel); }
+function qa(sel, el){ return [].slice.call((el || document).querySelectorAll(sel)); }
+function kind(sc){ return sc.dataset.transition || 'behind'; }
 
 /* Split every .words block into one span per word. data-times="t t t" (composition seconds, one per word) syncs the
    words to a voice-over; without it they reveal in a chain. */
-document.querySelectorAll('.words').forEach(function(el){
+qa('.words').forEach(function(el){
   var times = (el.dataset.times || '').split(/\s+/).filter(Boolean), n = 0;
   (function walk(node){
     [].slice.call(node.childNodes).forEach(function(c){
@@ -141,54 +161,110 @@ document.querySelectorAll('.words').forEach(function(el){
   })(el);
 });
 
-function show(el, at){ tl.fromTo(el, {opacity:0, y:24}, {opacity:1, y:0, duration:0.35, ease:'power3.out'}, at); }
+/* A real screenshot zooms into its key line: data-box="x y w h", in percent of the image, places the frame. */
+qa('[data-kind="zoom"]').forEach(function(el){
+  var b = el.dataset.box.split(/\s+/).map(Number), f = document.createElement('i');
+  f.className = 'frame'; f.style.left = b[0] + '%'; f.style.top = b[1] + '%'; f.style.width = b[2] + '%'; f.style.height = b[3] + '%';
+  q('.shot-in', el).appendChild(f);
+});
+
+/* The "object" transition morphs the lead visual of the previous scene into the .lead of its scene. Both boxes are
+   measured here, with every scene laid out and before any tween exists. */
+function boxOf(el){ var r = el.getBoundingClientRect(), o = root.getBoundingClientRect(); return {x:r.left - o.left, y:r.top - o.top, w:r.width, h:r.height}; }
+function leadOf(sc){ return q('.lead', sc) || q('[data-kind]', sc); }
+function fill(el){ var c = getComputedStyle(el).backgroundColor; return /rgba\(.*,\s*0\)|transparent/.test(c) ? ACCENT : c; }
+var MORPH = scenes.map(function(sc, k){
+  if (!k || kind(sc) !== 'object') return null;
+  var from = leadOf(scenes[k - 1]), to = leadOf(sc);
+  if (!from || !to) return null;
+  var box = document.createElement('div'); box.className = 'morph-box'; sc.appendChild(box);
+  return {box:box, a:boxOf(from), b:boxOf(to), c0:fill(from), c1:fill(to),
+          r0:parseFloat(getComputedStyle(from).borderRadius) || 0, r1:parseFloat(getComputedStyle(to).borderRadius) || 0};
+});
+
+function focusIn(el, at){ tl.fromTo(el, {opacity:0, filter:'blur(14px)', scale:0.94}, {opacity:1, filter:'blur(0px)', scale:1, duration:0.42, ease:'power3.out'}, at); }
+function wordIn(el, at){ tl.fromTo(el, {opacity:0, filter:'blur(14px)', y:10}, {opacity:1, filter:'blur(0px)', y:0, duration:0.4, ease:'power3.out'}, at); }
 
 /* The single action of a lead visual, by data-kind */
 function act(el, at){
-  var kind = el.dataset.kind;
-  if (kind === 'strike') tl.fromTo(el.querySelector('i'), {scaleX:0, transformOrigin:'0% 50%'}, {scaleX:1, duration:0.25, ease:'power3.out'}, at);
-  if (kind === 'mark') tl.fromTo(el.querySelector('.mark'), {scaleX:0, transformOrigin:'0% 50%'}, {scaleX:1, duration:0.3, ease:'power3.out'}, at);
-  if (kind === 'check') [].slice.call(el.querySelectorAll('.tick')).forEach(function(t, i){
-    tl.fromTo(t, {scale:0}, {scale:1, duration:0.3, ease:'back.out(1.6)'}, at + i * 0.3); });
-  if (kind === 'count') {
-    var num = el.querySelector('.num'), state = {v: +el.dataset.from}, to = +el.dataset.to;
-    num.textContent = Math.round(state.v);
-    tl.to(state, {v: to, duration:0.8, ease:'power2.out', onUpdate:function(){ num.textContent = Math.round(state.v); }}, at);
+  var k = el.dataset.kind;
+  if (k === 'strike') tl.fromTo(q('i', el), {scaleX:0, transformOrigin:'0% 50%'}, {scaleX:1, duration:0.3, ease:'power3.inOut'}, at);
+  if (k === 'mark') tl.fromTo(q('.mark', el), {scaleX:0, transformOrigin:'0% 50%'}, {scaleX:1, duration:0.3, ease:'power3.out'}, at);
+  if (k === 'check') qa('.tick', el).forEach(function(t, i){
+    tl.fromTo(t, {scale:0}, {scale:1, duration:0.3, ease:'back.out(2.2)'}, at + i * 0.3); });
+  if (k === 'fill') tl.fromTo(q('.track i', el), {scaleX:0}, {scaleX:+el.dataset.value, duration:1.4, ease:'power2.inOut'}, at);
+  if (k === 'count') {
+    var num = q('.num', el), state = {v: +el.dataset.from}, to = +el.dataset.to;
+    var show = function(){ num.textContent = Math.round(state.v).toLocaleString(lang); };
+    show();
+    tl.to(state, {v: to, duration:1.2, ease:'power3.out', onUpdate:show}, at);
+    tl.fromTo(el, {scale:1}, {scale:1.06, duration:0.12, yoyo:true, repeat:1, ease:'power2.out', transformOrigin:'0% 60%', immediateRender:false}, at + 1.2);
+  }
+  if (k === 'zoom') {
+    var b = el.dataset.box.split(/\s+/).map(Number), s = Math.min(90 / b[2], 4);
+    var clamp = function(v){ return Math.max(100 - 100 * s, Math.min(0, v)); };
+    tl.fromTo(q('.frame', el), {opacity:0, scale:1.12}, {opacity:1, scale:1, duration:0.35, ease:'power3.out'}, at);
+    tl.fromTo(q('.shot-in', el), {scale:1, xPercent:0, yPercent:0},
+      {scale:s, xPercent:clamp(50 - s * (b[0] + b[2] / 2)), yPercent:clamp(50 - s * (b[1] + b[3] / 2)), duration:1.2, ease:'power2.inOut'}, at + 0.3);
   }
 }
 
 scenes.forEach(function(sc, k){
-  var s = +sc.dataset.start, d = +sc.dataset.duration, stage = sc.querySelector('.stage');
-  var hook = k === 0, next = scenes[k + 1], t = s;
-  if (!hook) {                                       // entry: from behind (default) or from the side
-    if (sc.dataset.transition === 'side') tl.fromTo(stage, {opacity:0, x:160}, {opacity:1, x:0, duration:ENTER, ease:'power3.out'}, s);
-    else tl.fromTo(stage, {opacity:0, scale:0.92}, {opacity:1, scale:1, duration:ENTER, ease:'power3.out'}, s);
+  var s = +sc.dataset.start, stage = q('.stage', sc), next = scenes[k + 1];
+  var mode = k ? kind(sc) : 'first', end = next ? +next.dataset.start : s + +sc.dataset.duration;
+  var hook = k === 0, step = hook ? HOOK : STEP, lead = mode === 'object' ? leadOf(sc) : null;
+  // Entry: from behind (default), the camera moving sideways to the next table, or the previous lead becoming this one
+  if (mode === 'behind') tl.fromTo(stage, {scale:0.86, filter:'blur(16px)'}, {scale:1, filter:'blur(0px)', duration:0.55, ease:'power3.out'}, s + 0.05);
+  if (mode === 'side') tl.fromTo(stage, {x:1080}, {x:0, duration:OVERLAP.side, ease:'power3.inOut'}, s);
+  if (mode === 'object' && MORPH[k]) {
+    var m = MORPH[k];
+    tl.fromTo(m.box, {x:m.a.x, y:m.a.y, scaleX:m.a.w / 100, scaleY:m.a.h / 100, borderRadius:m.r0 * 100 / m.a.w + 'px', opacity:1, backgroundColor:m.c0},
+      {x:m.b.x, y:m.b.y, scaleX:m.b.w / 100, scaleY:m.b.h / 100, borderRadius:m.r1 * 100 / m.b.w + 'px', duration:0.62, ease:'power3.inOut'}, s);
+    tl.to(m.box, {backgroundColor:m.c1, duration:0.22, ease:'power1.inOut'}, s + 0.4);   // its color holds until it is almost the new object
+    tl.to(m.box, {opacity:0, duration:0.18}, s + 0.62);
+    tl.fromTo(lead, {opacity:0}, {opacity:1, duration:0.2, ease:'power2.out'}, s + 0.58);
   }
-  var wordStep = hook ? 0.06 : 0.09, blockStep = hook ? 0.2 : 0.25;
+  // The chain: the words focus in one by one, then each block, then the lead visual; the hook from frame 0 and faster.
+  // After a sideways move the content is already set on the next table and travels in with the camera.
+  var t = s + (mode === 'first' ? 0 : mode === 'object' ? 0.1 : 0.2);
   [].slice.call(stage.children).forEach(function(block, b){
+    if (mode === 'side' || block === lead) return;
     if (block.dataset.at) t = +block.dataset.at;     // a block that waits for a word of the voice-over
-    var words = block.classList.contains('words') ? [].slice.call(block.querySelectorAll('.w')) : [];
+    var words = block.classList.contains('words') ? qa('.w', block) : [];
     if (words.length) {
       words.forEach(function(w, i){
-        var at = w.dataset.t !== undefined ? +w.dataset.t : t + i * wordStep;
+        var at = w.dataset.t !== undefined ? +w.dataset.t : t + i * step.word;
         if (hook && at <= 0) return;                 // already on screen on frame 0
-        tl.fromTo(w, {opacity:0, y:18}, {opacity:1, y:0, duration:0.3, ease:'power3.out'}, at);
+        wordIn(w, at);
       });
-      t += words.length * wordStep + blockStep;
-    } else {
-      if (hook && b === 0) return;                   // the first block of the hook is on screen on frame 0
-      show(block, t); t += blockStep;
+      t += words.length * step.word + 0.25;
+    } else if (hook && b === 0) {
+      return;                                        // the first block of the hook is on screen on frame 0, and so is
+    } else {                                         // the first word of the block after it
+      focusIn(block, t);
+      t += step.block;
     }
   });
-  [].slice.call(sc.querySelectorAll('[data-act]')).forEach(function(v){ act(v, s + +v.dataset.act); });
-  if (next) {                                        // exit toward the camera, or aside when the next scene comes from the side
-    if (next.dataset.transition === 'side') tl.to(stage, {opacity:0, x:-160, duration:EXIT, ease:'power2.in'}, s + d - EXIT);
-    else tl.to(stage, {opacity:0, scale:1.06, duration:EXIT, ease:'power2.in'}, s + d - EXIT);
+  // The accent lights up once the screen is read; on the hook it lands with a scale hit
+  var accent = mode === 'side' ? s + OVERLAP.side + 0.5 : t + 0.1;
+  qa('.words em', sc).forEach(function(a, i){ tl.fromTo(a, {color:TEXT}, {color:ACCENT, duration:0.35, ease:'power2.out'}, accent + i * 0.06); });
+  if (hook) qa('.words em', sc).forEach(function(a){
+    tl.fromTo(a, {scale:1}, {scale:1.1, duration:0.16, ease:'power2.out', transformOrigin:'0% 70%'}, accent);
+    tl.to(a, {scale:1, duration:0.3, ease:'power3.out'}, accent + 0.16); });
+  // The lead visual acts once and stays still; a photo or a screenshot in a card drifts slowly for the whole scene
+  qa('[data-act]', sc).forEach(function(v){ act(v, s + +v.dataset.act); });
+  qa('.push', sc).forEach(function(img){ tl.fromTo(img, {scale:1}, {scale:1.05, duration:+sc.dataset.duration, ease:'none'}, s); });
+  // Exit, in the overlap with the next scene: toward the camera, sideways with the camera, or under the morph
+  if (next) {
+    var out = kind(next);
+    if (out === 'behind') tl.to(stage, {scale:1.14, filter:'blur(16px)', opacity:0, duration:0.35, ease:'power2.in'}, end);
+    if (out === 'side') tl.to(stage, {x:-1080, duration:OVERLAP.side, ease:'power3.inOut'}, end);
+    if (out === 'object') tl.to(stage, {opacity:0, duration:0.18, ease:'power2.in'}, end);
   }
 });
 
 /* Subtitles (voice-over only) */
-document.querySelectorAll('.cap').forEach(function(el){ var s = +el.dataset.start, d = +el.dataset.duration;
+qa('.cap').forEach(function(el){ var s = +el.dataset.start, d = +el.dataset.duration;
   tl.fromTo(el, {opacity:0, y:8}, {opacity:1, y:0, duration:0.12, ease:'power2.out'}, s);
   tl.to(el, {opacity:0, duration:0.1, ease:'power2.in'}, s + d - 0.1); });
 

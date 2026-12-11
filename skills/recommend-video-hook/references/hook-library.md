@@ -55,11 +55,11 @@ With care, because of their closeness to hype: "This is the [craziest] thing I'v
 | P11 | Sound with gesture | An SFX synced with the gesture or with the entry of the text |
 | P12 | Voice contrast | Start mid-sentence, drop or raise the tone |
 
-In the editing system of `edit-short-video`, the opening is a live hook: no subtitles, animated typography synced with the voice, camera movement and the piece's visual world (or darkened b-roll) moving from frame 0 ("Opening and closing" in `edit-short-video/references/visual-system.md`). The devices in this table combine with that rule, they do not replace it.
+When the video is edited with the `edit-short-video` skill (if it is installed), its editing system makes the opening a live hook: no subtitles, animated typography synced with the voice, camera movement and the piece's visual world (or darkened b-roll) moving from frame 0 ("Opening and closing" in `edit-short-video/references/visual-system.md`). The devices in this table combine with that rule, they do not replace it.
 
 ## Rubric
 
-Each candidate is scored from 0 to 2 on each criterion (maximum 16). Recommend only what scores 13 or more and never one with 0 in "Open unknown"; if nothing reaches it, write more candidates rather than lowering the bar.
+Each candidate is scored from 0 to 2 on each criterion (maximum 16). Recommend only what scores 13 or more and never one with 0 in "Open unknown"; if nothing reaches it, replace the weakest candidates with new ones from other angles rather than lowering the bar.
 
 | Criterion | 0 | 1 | 2 |
 |---|---|---|---|

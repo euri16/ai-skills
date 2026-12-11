@@ -27,8 +27,12 @@ done
 for s in "${outputs[@]}"; do rm -f "$s"; done                       # so an old output does not count
 args=(); for i in ${images[@]+"${images[@]}"}; do args+=(-i "$i"); done
 log="generate-$(date +%H%M%S).log"
+# On Linux, Codex's sandbox creates these folders where it writes, to keep them read-only, and leaves them empty:
+# note which ones do not exist yet and remove them after the run if they are still empty.
+created=(); for d in .agents .aws .codex .git; do [ -e "$d" ] || created+=("$d"); done
 rc=0
 codex exec --skip-git-repo-check -s workspace-write ${args[@]+"${args[@]}"} < "$prompt" > "$log" 2>&1 || rc=$?
+for d in ${created[@]+"${created[@]}"}; do rmdir "$d" 2>/dev/null || true; done
 missing=0
 for s in "${outputs[@]}"; do
   if [ -s "$s" ]; then python3 -c 'import sys;from PIL import Image;print(sys.argv[1],Image.open(sys.argv[1]).size)' "$s" 2>/dev/null || echo "$s"

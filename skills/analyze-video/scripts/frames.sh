@@ -1,17 +1,29 @@
 #!/usr/bin/env bash
 # Extracts candidate frames from a video and builds a contact sheet with the time of each one.
 # Usage: frames.sh <video> <output_dir> [t1 t2 ...]   (seconds; without times, takes 12 evenly spread samples)
-# The sheet is rendered with headless Chrome: $CHROME_BIN, or the default macOS Google Chrome path.
-# Without Chrome or without a video stream it stops before extracting anything and says why.
+# The sheet is rendered with headless Chrome: $CHROME_BIN; else Google Chrome at its macOS path; else google-chrome,
+# google-chrome-stable, chromium or chromium-browser from the PATH. On Linux it runs with --no-sandbox, because many
+# distributions and containers do not let an unprivileged user start Chrome's sandbox; it only renders the local page
+# this script writes. Without Chrome or without a video stream it stops before extracting anything and says why.
 # Colors: $CONTACT_SHEET_BG and $CONTACT_SHEET_ACCENT (hex); the defaults are a neutral palette.
 set -euo pipefail
-if [ "$#" -lt 2 ]; then sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit 1; fi
+if [ "$#" -lt 2 ]; then sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1; fi
 video="$1"; out="$2"; shift 2
-chrome="${CHROME_BIN:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
+find_chrome() {
+  if [ -n "${CHROME_BIN:-}" ]; then echo "$CHROME_BIN"; return; fi
+  mac="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+  if [ -x "$mac" ]; then echo "$mac"; return; fi
+  for c in google-chrome google-chrome-stable chromium chromium-browser; do
+    if command -v "$c" >/dev/null 2>&1; then command -v "$c"; return; fi
+  done
+}
+chrome="$(find_chrome)"
+nosandbox=""
+if [ "$(uname -s)" = Linux ]; then nosandbox="--no-sandbox"; fi
 bg="${CONTACT_SHEET_BG:-#15171C}"; accent="${CONTACT_SHEET_ACCENT:-#4F8CFF}"
 if [ ! -f "$video" ]; then echo "frames.sh: \"$video\" does not exist" >&2; exit 1; fi
-if [ ! -x "$chrome" ]; then
-  echo "frames.sh: Chrome not found at \"$chrome\": install Google Chrome or set CHROME_BIN to a Chrome or Chromium binary" >&2; exit 1
+if [ -z "$chrome" ] || [ ! -x "$chrome" ]; then
+  echo "frames.sh: Chrome not found${chrome:+ at \"$chrome\"}: install Google Chrome or Chromium, or set CHROME_BIN to its binary" >&2; exit 1
 fi
 if [ -z "$(ffprobe -v error -select_streams V -show_entries stream=index -of csv=p=0 "$video")" ]; then
   echo "frames.sh: \"$video\" has no video stream, so there are no frames to extract" >&2; exit 1
@@ -39,7 +51,7 @@ figcaption{position:absolute;left:10px;top:10px;background:$accent;color:$bg;pad
 HTML
 abs="$(cd "$out" && pwd)"; log="$abs/.chrome.log"
 rm -f "$abs/contact.png"
-"$chrome" --headless=new --disable-gpu --allow-file-access-from-files \
+"$chrome" $nosandbox --headless=new --disable-gpu --allow-file-access-from-files \
   --hide-scrollbars --force-device-scale-factor=1 --window-size="$w,$h" --virtual-time-budget=4000 \
   --screenshot="$abs/contact.png" "file://$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$abs/contact.html")" >"$log" 2>&1 || true
 if [ ! -s "$abs/contact.png" ]; then

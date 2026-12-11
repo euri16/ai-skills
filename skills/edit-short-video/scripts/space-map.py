@@ -28,8 +28,9 @@ blue, safe zone in gray. A beat fails if:
   seen is not a pass. Choose another instant of the beat where the creator faces the camera. An "image" that is not
   1080x1920, a beat with both "image" and "video" or with neither, and an "image" beat without "face": false or with
   no graphic and no subtitle declared (nothing to check) fail the same way.
-With "card", the top of the hair is measured with the creator's real silhouette (rembg, birefnet-portrait model, the same
-cutout that sticks out in the video) and the frame is drawn as it will come out: above the edge only the background
+With "card", the top of the hair is measured with the creator's real silhouette (the birefnet-portrait model, the same
+cutout that sticks out in the video), computed for every card beat in one run with rembg on this computer's CPU, which takes about
+12 GB of memory, or with the optional PORTRAIT_MATTE_CMD of cutout.py when it is set. The frame is drawn as it will come out: above the edge only the background
 (--card-bg, the brand's dark background color) and the cut-out head. It also fails if a graphic goes below the edge (the
 card would end up behind the b-roll) or if the edge does not pass at eyebrow height (30 px tolerance). The subtitle sits at
 the seam by default: it fails if it goes below the edge, if there are fewer than 40 px between it and the hair or if it
@@ -37,7 +38,7 @@ is not centered between the graphic and the hair (more than 24 px difference). W
 "below-face"} (variant 2b) the subtitle sits on the card under the chin and only the general subtitle checks apply.
 Leaves space-map.png (one column per beat) and space-map.md with the result of each check. Exit code 1 if a beat fails.
 """
-import argparse, json, os, re, subprocess, sys
+import argparse, json, os, re, shlex, subprocess, sys, tempfile
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 ap.add_argument("spec", help="space.json")
@@ -61,26 +62,45 @@ base = os.path.dirname(os.path.abspath(spec))
 beats = json.load(open(spec)).get("beats") or sys.exit("space-map: space.json has no beats")
 cas = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")   # OpenCV 4
 
-_session = None
-def silhouette(img):
-    """Alpha of the creator's silhouette in the frame (0 to 255)."""
-    global _session
+def silhouettes_by_command(imgs):
+    """The frames' silhouettes in one PORTRAIT_MATTE_CMD run: the frames become a 1 fps clip and mask n is frame n."""
+    with tempfile.TemporaryDirectory(dir=out) as d:
+        for i, img in enumerate(imgs, 1):
+            cv2.imwrite(os.path.join(d, f"f_{i:05d}.png"), img)
+        clip = os.path.join(d, "frames.mp4")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", "1", "-i", os.path.join(d, "f_%05d.png"), "-c:v", "libx264",
+                        "-crf", "4", "-pix_fmt", "yuv420p", clip], check=True)
+        masks = os.path.join(d, "m")
+        os.makedirs(masks)
+        if subprocess.run(shlex.split(os.environ["PORTRAIT_MATTE_CMD"]) + [clip, masks]).returncode:
+            return None
+        alphas = [cv2.imread(os.path.join(masks, f"m_{i:05d}.png"), cv2.IMREAD_GRAYSCALE) for i in range(1, len(imgs) + 1)]
+        return alphas if all(a is not None and a.shape == (1920, 1080) for a in alphas) else None
+
+def silhouettes_local(imgs):
     from PIL import Image
     from rembg import new_session, remove
-    if _session is None: _session = new_session("birefnet-portrait")
-    return np.array(remove(Image.fromarray(img[:, :, ::-1]), session=_session, post_process_mask=True))[:, :, 3]
+    session = new_session("birefnet-portrait")
+    return [np.array(remove(Image.fromarray(img[:, :, ::-1]), session=session, post_process_mask=True))[:, :, 3] for img in imgs]
+
+def silhouettes(imgs):
+    """Alpha of the creator's silhouette in each frame (0 to 255)."""
+    if not imgs:
+        return []
+    if os.environ.get("PORTRAIT_MATTE_CMD"):
+        alphas = silhouettes_by_command(imgs)
+        if alphas is not None:
+            return alphas
+        print("space-map: PORTRAIT_MATTE_CMD failed; measuring the silhouettes with rembg on this computer", file=sys.stderr)
+    return silhouettes_local(imgs)
 
 def overlaps(a, b):
     ax, ay, aw, ah = a; bx, by, bw, bh = b
     return ax < bx + bw and bx < ax + aw and ay < by + bh and by < ay + ah
 
-cols, report, failed = [], ["# Space map", "", "| Beat | Check | Result |", "|---|---|---|"], 0
-for b in beats:
-    name, bad = b["name"], []                       # bad: every problem of this beat
-    def row(check, problems, ok):
-        bad.extend(problems)
-        report.append(f"| {name} | {check} | {'; '.join(problems) if problems else ok} |")
-    graphics, sub, card = b.get("graphics", []), b.get("subtitle"), b.get("card")
+def read_frame(b):
+    """The beat's frame as a 1080x1920 BGR array, or (None, the reason nothing can be checked)."""
+    graphics, sub = b.get("graphics", []), b.get("subtitle")
     problem = None
     if ("image" in b) == ("video" in b):
         problem = "the beat needs exactly one of \"video\" (with \"t\") or \"image\": nothing was checked"
@@ -104,11 +124,25 @@ for b in beats:
     if not problem and (shot.returncode or len(shot.stdout) != 1920 * 1080 * 3):
         problem = f"could not read a frame of {b.get('video') or b['image']}" + (f" at {b['t']} s" if "video" in b else "") + ": nothing was checked"
     if problem:
+        return None, problem
+    return np.frombuffer(shot.stdout, np.uint8).reshape(1920, 1080, 3).copy(), None
+
+shots = [read_frame(b) for b in beats]
+card_beats = [i for i, b in enumerate(beats) if b.get("card") and b.get("face", True) and shots[i][0] is not None]
+alphas = dict(zip(card_beats, silhouettes([shots[i][0] for i in card_beats])))
+cols, report, failed = [], ["# Space map", "", "| Beat | Check | Result |", "|---|---|---|"], 0
+for n, b in enumerate(beats):
+    name, bad = b["name"], []                       # bad: every problem of this beat
+    def row(check, problems, ok):
+        bad.extend(problems)
+        report.append(f"| {name} | {check} | {'; '.join(problems) if problems else ok} |")
+    graphics, sub, card = b.get("graphics", []), b.get("subtitle"), b.get("card")
+    img, problem = shots[n]
+    if problem:
         row("frame", [problem], "")
         failed += 1
         blank = np.zeros((640, 360, 3), np.uint8); cv2.putText(blank, "no frame", (40, 320), cv2.FONT_HERSHEY_SIMPLEX, 1.5, (255, 255, 255), 3)
         cols.append(blank); continue
-    img = np.frombuffer(shot.stdout, np.uint8).reshape(1920, 1080, 3).copy()
     face = None
     if b.get("face", True):
         faces = cas.detectMultiScale(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), 1.1, 5, minSize=(150, 150))
@@ -125,7 +159,7 @@ for b in beats:
         row("card", [f"unknown \"subtitle\" value {card['subtitle']!r}: use \"seam\" or \"below-face\""], "")
     if card and face:
         edge = card["edge"]; brows = face[1] + int(0.412 * face[3])   # eyebrow line: about 0.28 h below the top edge of the detected face
-        alpha = silhouette(img)
+        alpha = alphas[n]
         x0, x1 = max(0, face[0]), min(1080, face[0] + face[2])     # head columns, so a raised hand is not counted
         rows = np.where((alpha[:, x0:x1] > 128).sum(1) > 6)[0]
         if not len(rows):

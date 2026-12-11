@@ -1,6 +1,6 @@
 ---
 name: buffer-api
-description: Operates the user's Buffer account through the `buffer` CLI over Buffer's official GraphQL API. Use it ALWAYS when the task touches Buffer programmatically, such as scheduling a post, checking the queue, changing a post's time, deleting a scheduled post, checking how much queue space is left, reading Buffer metrics or ideas, or checking the Buffer connection. Covers channel status, queue and limits, creating, editing and deleting posts (Instagram Reel, post and Story, TikTok video and photos, YouTube Shorts), real validation with a temporary draft, media upload to Vercel Blob and its cleanup, per-post and aggregated metrics, ideas and any query via `raw`. To schedule a piece from `social/` use `schedule-social-piece`, which depends on this one.
+description: Operates the user's Buffer account through the `buffer` CLI over Buffer's official GraphQL API. Use it ALWAYS when the task touches Buffer programmatically, such as scheduling a post, checking the queue, changing a post's time, deleting a scheduled post, checking how much queue space is left, reading Buffer metrics or ideas, or checking the Buffer connection. Covers channel status, queue and limits, creating, editing and deleting posts (Instagram Reel, post and Story, TikTok video and photos, YouTube Shorts), real validation with a temporary draft, media upload (Cloudflare R2 or Vercel Blob) and its cleanup, per-post and aggregated metrics, ideas and any query via `raw`. To schedule a whole piece from `social/`, the `schedule-social-piece` skill, when installed, builds on this one.
 ---
 
 # Buffer API
@@ -23,8 +23,9 @@ Check these when the skill is invoked, before doing anything else. Check that en
 | A Buffer account with its channels connected | Yes | Every operation | Sign up at https://buffer.com and connect the channels (for example Instagram, TikTok and YouTube) in Buffer |
 | `BUFFER_API_KEY` | Yes | Every API call. Never printed | Create a personal key at https://publish.buffer.com/settings/api and export it as `BUFFER_API_KEY` from the shell profile or a secret manager, never from a file in the workspace or a repository |
 | `BUFFER_TIMEZONE` | No | The IANA zone of `--at "YYYY-MM-DD HH:MM"` when `--tz` is not passed. There is no default: without it or `--tz`, `--at` fails. Reads fall back to the machine's zone for display | `export BUFFER_TIMEZONE=<IANA zone>`, for example `America/New_York` |
-| `BLOB_READ_WRITE_TOKEN` | No | Uploading or deleting local media (`--file` and `--files` with `--check` or `--yes`, `media put`, `media cleanup`, `post delete` of a post with uploaded media). Not needed with `--url`, also under `--check`. An uploaded file gets a public URL: anyone with the link can open it until it is deleted, so upload only what is going to be published | Create a Blob store in a Vercel project (Storage › Blob), copy its read/write token and export it as `BLOB_READ_WRITE_TOKEN` |
-| `vercel` CLI | No | The Blob uploads and deletions above | `npm install -g vercel` |
+| A media store: Cloudflare R2 or Vercel Blob | No | Uploading and deleting local media (`--file` and `--files` with `--check` or `--yes`, `media put`, `media del`, `media cleanup`, `post delete` of a post with uploaded media). Buffer only takes public URLs, so not needed with `--url`, also under `--check`. An uploaded file is public at its URL until it is deleted: upload only what is going to be published | One of the two rows below. With both configured, R2 is used; `BUFFER_MEDIA=r2` or `vercel` forces one |
+| `BUFFER_R2_BUCKET`, `BUFFER_R2_PUBLIC_URL` and the `wrangler` CLI | No | Uploads to Cloudflare R2: the bucket's name and its public base URL. `BUFFER_R2_PREFIX` (default `buffer/`) is the key prefix inside the bucket | Create an R2 bucket and give it public access, preferably through a custom domain (Cloudflare rate-limits the `r2.dev` URL and meant it for development); `npm install -g wrangler` and `wrangler login`, or export `CLOUDFLARE_API_TOKEN` (with R2 edit permission) and `CLOUDFLARE_ACCOUNT_ID`; then `export BUFFER_R2_BUCKET=<bucket>` and `export BUFFER_R2_PUBLIC_URL=https://<public host>/` |
+| `BLOB_READ_WRITE_TOKEN` and the `vercel` CLI | No | Uploads to Vercel Blob, when R2 is not configured | Create a Blob store in a Vercel project (Storage › Blob), copy its read/write token and export it as `BLOB_READ_WRITE_TOKEN`; `npm install -g vercel` |
 | `ffprobe` | No | Duration, size and codec checks of local videos in the plan | `brew install ffmpeg` (it includes `ffprobe`); on Linux, `sudo apt install ffmpeg` |
 | `BUFFER_YOUTUBE_CATEGORY` | No | The YouTube category id of a Short when `--category` is not passed. There is no built-in default: without either, a YouTube post is blocked, because Buffer requires a category to create it | `export BUFFER_YOUTUBE_CATEGORY=<id>`, with the id of the category the channel publishes in (for example 22 People & Blogs, 26 Howto & Style, 28 Science & Technology) |
 | `BUFFER_QUEUE_LIMIT` | No | How many scheduled posts per channel the account's Buffer plan allows. With it, the plan and `doctor` warn when a queue reaches it; without it, no limit is assumed and Buffer itself rejects a post over the plan's limit | `export BUFFER_QUEUE_LIMIT=<number>`, with the figure of the account's plan (see "Plan limits" in [api.md](references/api.md)) |
@@ -54,16 +55,20 @@ key · 4 rate limit.
 ## Rules
 
 - Reads need no confirmation. Every write (creating, editing or deleting
-  posts, creating ideas, `media cleanup`, `raw mutation`) is first rehearsed
-  without `--yes`, the full plan is presented to the user,
-  authorized with the agent's structured question tool (for example
-  `AskUserQuestion`), run once with `--yes` and verified with a read
-  (`post get`, `queue`).
+  posts, creating ideas, `media del`, `media cleanup`, `raw mutation`) is
+  first rehearsed without `--yes`, the full plan is presented to the user
+  and authorized, run once with `--yes` and verified with a read (`post
+  get`, `queue`). A plan that carries a caption or other long text is
+  approved in the chat, right below the plan, because a structured question
+  dialog can hide the chat; a short one can go through the agent's
+  structured question tool (for example `AskUserQuestion`).
 - Write everything the user reads (chat, questions,
   plans) in the user's language, or the one the workspace instructions set.
 - `--check` does not publish: it uploads the media, creates a draft, reads
-  it and deletes the draft and the media on the spot. It can be used without
-  approval to validate on the server, reporting that it was done.
+  it and deletes the draft on the spot. The uploaded media stays registered
+  without a post, so the real run reuses it instead of uploading it again
+  (`media cleanup` deletes it after 24 h if nothing used it). It can be used
+  without approval to validate on the server, reporting that it was done.
 - Scheduling is a deferred public action: whatever enters the queue goes out
   on its own at its time. Never schedule without an approved piece record
   (`social/<YYYY-MM-DD-slug>/piece.md`) or without the user
@@ -72,7 +77,7 @@ key · 4 rate limit.
   `--tz` or `BUFFER_TIMEZONE`, and the CLI converts it to UTC. When
   presenting the plan, show the local time with its zone, and the secondary
   zone if `BUFFER_SECONDARY_TIMEZONE` is set.
-- Never print or log the key or the Blob token. If one appears in an
+- Never print or log the key or a media store token. If one appears in an
   output, it is a bug: fix it in `buffer.mjs` before continuing.
 - Keep a single API key and no MCP: every key and MCP connection of an
   account shares one set of rate limits (see "Plan limits" in
@@ -90,24 +95,30 @@ buffer post create … --yes                                                    
 
 - `--channel`: `instagram`, `tiktok`, `youtube` (resolved by service among
   the account's channels), the channel name or the channel id.
-- Media: `--file` (uploaded to Vercel Blob), `--files a,b` (carousel) or
-  `--url` if it is already public. The uploaded file is recorded with its
-  post in the media registry (`BUFFER_STATE_DIR/media.json`) and must stay
-  alive until Buffer publishes.
+- Media: `--file` (uploaded to the media store, see "Media" in
+  [api.md](references/api.md)), `--files a,b` (carousel, images in JPEG) or
+  `--url` if it is already public. Each uploaded file is recorded in the
+  media registry (`BUFFER_STATE_DIR/media.json`) with its size, its
+  modification time and the posts that use it: the same unchanged file is
+  uploaded once and its URL reused by every post (the same video on several
+  channels). It must stay alive until Buffer publishes the last of them.
 - Instagram: `--type reel|post|story`. Without it, one video is a Reel
   and anything else a post. The CLI does not restrict which type a video
   takes: Buffer decides, so validate another combination with `--check`.
   `--no-feed` to not share the Reel to the grid, `--ai` to flag
   AI-generated content, `--first-comment "…"` to add a first comment (it
-  depends on the plan; the CLI warns that Buffer may reject it). Cover: `--thumb-offset` in ms,
-  the frame of the video used as its cover (0 by default; see "Media" in
-  [api.md](references/api.md) and, for a designed cover,
-  `schedule-social-piece`).
+  depends on the plan; the CLI warns that Buffer may reject it). Cover:
+  `--thumb-offset` in ms, the frame of the video used as its cover (0 by
+  default; see "Media" in [api.md](references/api.md)). A designed cover
+  goes in as the video's first frames, which `schedule-social-piece` does
+  when it is installed.
 - YouTube: `--title` required (100 characters, no `<` or `>`),
   `--privacy public|unlisted|private` (public by default), `--category
   <id>` or `BUFFER_YOUTUBE_CATEGORY` (required: one of the two, the CLI
   imposes no category), `--made-for-kids` to flag the video as made for
-  kids. Only Shorts of up to 3 minutes.
+  kids. Only Shorts of up to 3 minutes. Schedule one Short a day per
+  channel: YouTube can reject a second one at publishing time (pitfalls in
+  [safe-operations.md](references/safe-operations.md)).
 - TikTok: the text is the caption (2,200 characters with video, 5 hashtags).
 - `--mode queue|next|now` instead of `--at`: next slot in the schedule,
   first in the queue or publish now (`now` is immediate with `--yes`).
@@ -127,13 +138,14 @@ last word.
 
 - `buffer post edit <id> --at "…" --tz <zone>` or `--text-file f`, with
   `--yes`. Only scheduled posts, drafts or posts with an error.
-- `buffer post delete <id> --yes` deletes the post and its uploaded media. A
-  post already sent does not disappear from the social network when deleted
-  in Buffer.
-- `buffer media cleanup` shows which uploaded files can be deleted: those of
-  sent or deleted posts, and those that have gone more than 24 h without a
-  post. It keeps those of pending posts or posts with an error. Deletes with
-  `--yes`.
+- `buffer post delete <id> --yes` deletes the post, and its uploaded media
+  only if no other post uses it. A post already sent does not disappear from
+  the social network when deleted in Buffer.
+- `buffer media del <url> --yes` deletes one uploaded file that no post uses.
+- `buffer media cleanup` shows which uploaded files can be deleted: those
+  whose posts are all sent or deleted, and those that have gone more than
+  24 h without a post. It keeps any file with a pending post or a post with
+  an error. Deletes with `--yes`.
 
 ## Metrics and ideas
 
@@ -145,8 +157,9 @@ last word.
   warns when the range starts earlier.
 - `buffer ideas list` and `buffer ideas create --title … --yes`. The API
   does not edit or delete ideas, and the plan caps how many there can be.
-- If the workspace has a metrics-sync skill, it keeps the weekly history;
-  otherwise read metrics on demand with these commands.
+- Metrics are read on demand. To keep a history, write what these commands
+  return where the workspace keeps it (for example in each channel's
+  section of the piece record).
 
 ## Self-healing: close every process by updating the skill
 

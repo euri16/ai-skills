@@ -18,8 +18,10 @@ Image, on the render:
 
 Audio, measured on the render:
 
+- Start: `ffmpeg -t 1 -i <render>.mp4 -af silencedetect=n=-40dB:d=0.3 -f null -` reports a `silence_end` of 0.4 s or more (the opening rule of "Cut" in `SKILL.md`). Without that silence the first syllable is lost when the platform's app starts or loops the video.
 - First syllable of each line: the level of the first 0.3 s of each take matches that of the voice clip without effects or music. If a cut hit raises or masks it, shorten its tail so it ends before the first syllable.
 - `scripts/verify-sfx.py` clean: every effect at least 6 dB under the voice in a word it overlaps, at least 10 dB for cut hits. A run that reports no effects checked is a failure, not a pass.
+- Survives the platforms' compression. Instagram, TikTok and YouTube can serve a low-bitrate HE-AAC stream (weak connection, mobile data, the first seconds after publishing), and a voice with dense effects under it (a marker stroke, a scratch, several hits in a row) comes out garbled there even when the render sounds clean. On the deliverable, `python3 scripts/compressed-audio-test.py social/<piece>` encodes it as HE-AAC at 48 and 32 kbps (with a light video to find each moment) and lists the moments with effects; the user listens to the opening and every one of those moments, because the damage is audible but no measurement here catches it. A damaged moment gets its effects lowered under that speech (6 dB is usually enough), the deliverable is encoded again and the listening repeats. The user's approval is recorded with `--listened` in `edit/compressed-audio.json`, tied to that exact file by its SHA-1; without it the piece is not scheduled or published, and a deliverable that changes afterwards needs the test again.
 - Music present throughout the video: the lows below 80 Hz of the render (`-af "lowpass=f=80,lowpass=f=80,volumedetect"`) stay above those of the voice master without music (`clip.mp4`, or `voice.wav`) in every window of about 5 s from when the music enters. A window equal to the master is a window without music. A piece without voice has no master to compare with: there, `ffmpeg -i <deliverable> -af silencedetect=noise=-50dB:d=0.5 -f null -` reports no silence.
 
 ## Binary criteria
@@ -52,7 +54,7 @@ Density
 Legibility and composition
 18. No text below 36 px on the 1080 canvas (labels, job titles, code and screenshots included); supporting text does not look tiny or compete with its headline.
 19. The accent color does not saturate the screen (judged case by case); balanced lines, no single word alone on the last line of a headline or a punchline.
-20. No shape or graphic element touches a text; no text covers the creator's face or gets in the way of reading by crossing their body; no dead space in cards and brand backgrounds.
+20. No shape or graphic element touches a text; every text sits at least 20 px inside its own box (card, tile, pill, screen) and never runs out of it; no text covers the creator's face or gets in the way of reading by crossing their body; no dead space in cards and brand backgrounds.
 
 Sound
 21. Voice and final mix between -16 and -14 LUFS integrated, with the true peak at -1 dBTP or lower: `scripts/loudness.sh` exits with 0 on `clip.mp4` and on the deliverable.
@@ -65,7 +67,7 @@ Color
 
 Cuts and framing
 26. No frame shows anything beyond the framing limit set at ingest (what the brand guide or the user wants out of the frame), including the sections with the creator cut out and the intro.
-27. No take shows the face changing on the way in or out (from rest to speaking, eyebrows, relaxing, the lips closing, pressing or smiling after the last word, looking away, starting a movement): in a recording by sentences, each take uses its exact cut from `sentences.json` and the sheets of `analyze-video/scripts/check-cuts.py` with `chosen` confirm it. In the render, check the frame of every join.
+27. No take shows the face changing on the way in or out (from rest to speaking, eyebrows, relaxing, the lips closing, pressing or smiling after the last word, looking away, starting a movement): each take uses its exact cut (from `sentences.json` when the takes flow of `analyze-video` made it, whose `check-cuts.py` sheets with `chosen` confirm it). In the render, check the frame of every join.
 28. Between takes, only the gap of the exact cut and the pauses of the script with real image: `scripts/verify-cut.py` clean on the master (no frozen frame, no click at a join, no speech inside a pause, frames and audio equal to `cut.json`).
 
 Delivery
@@ -74,11 +76,11 @@ Delivery
 31. Correct export preset (below) and file in `social/<piece>/export/`.
 
 Visual video
-32. The hook builds from frame 0: its first block and first word are on screen on frame 0, the headline and the lead visual are complete within 2 s, and nothing stays half entered after that.
-33. `scripts/verify-scenes.py` exits with 0 on the project: every scene starts on its word (with voice-over) or lasts its reading time without dragging (without voice), with no gap or overlap between scenes.
-34. Every scene has one lead visual that acts once and then stays still; only the closing scene may be text only. Scene changes are moves from behind or from the side, each with its sound, never a fade.
-35. A fact that rests on a source shows the source in the brand window, with its key line marked and its origin and date legible on the phone.
-36. The piece closes on the payoff and the call to action, held for its reading time, then the hard cut.
+32. The hook builds from frame 0: its first block and first word are on screen on frame 0, the headline and the lead visual are complete within about 2 s, and nothing stays half entered after that.
+33. `scripts/verify-scenes.py` exits with 0 on the project: every scene starts on its word (with voice-over) or holds its reading time without dragging (without voice: 0.5 s plus 0.25 s per word read, never above 22 characters per second), and stays on screen through the next scene's transition.
+34. Every scene has one lead visual that acts once and then stays still, after its words focused in and before its accent lit up; only the closing scene may be text only. Scene changes are camera or depth moves (from behind, to the side, or one object becoming the next, at most once), each with its sound, never a fade.
+35. A fact that rests on a source shows the source in the brand window, with its key sentence marked and its origin and date legible on the phone.
+36. The piece closes on the payoff and the call to action, held for its reading time, then the hard cut; nothing after it. When the brand guide defines a closing screen, it is that screen, and its character or mascot, if it has one, appears only there, without distortion and still after its entry.
 
 ## What applies to each format
 
@@ -96,9 +98,11 @@ A check that does not apply to a format is not run on it: every script below exi
 | `scripts/check-clips.sh` | Prepared b-roll | Prepared b-roll, if any | Prepared b-roll, if any |
 | `check`, `snapshot`, frame sheets, `scripts/check-render.sh` | Yes | Yes | Yes |
 | `scripts/final-encode.sh` and its `loudness.sh` measurement | Yes, at the speed of the piece | Yes, at the speed of the piece | Yes, without `--speed` |
+| Start silence of 0.4 s | Yes | Yes | Not applicable |
 | First syllable of each line | Yes | Yes, against `voice.wav` | Not applicable |
+| `scripts/compressed-audio-test.py`, listened by the user | Yes | Yes | Yes: music and effects can garble too |
 | Music present | Lows against `clip.mp4` | Lows against `voice.wav` | `silencedetect` reports no silence |
-| Transcript of the export with `analyze-video` | Yes | Yes | Not run: `piece.md` records the scenes and their durations |
+| Transcript of the export | Yes | Yes | Not run: `piece.md` records the scenes and their durations |
 
 | Criteria | Talking head | Visual video with voice-over | Visual video without voice |
 |---|---|---|---|
@@ -117,7 +121,7 @@ A check that does not apply to a format is not run on it: every script below exi
 - MP4, H.264 High, 1080x1920, 30 fps, 8-bit 4:2:0, BT.709 tagged, VBR at about 11 Mbps (peak 20), a keyframe every second, moov at the front.
 - AAC-LC 48 kHz stereo 256 kbps.
 - Duration of 3 minutes or less (Instagram does not recommend longer Reels to non-followers; Shorts up to 3 minutes).
-- Render: `npx --yes hyperframes@0.8.229 render -q delivery --fps 30`; then `scripts/final-encode.sh` applies speed, loudness (-14 LUFS, true peak target -1.5 dBTP) and this preset in a single encode and measures the result ("Speed and final encode" in the recipes).
+- Render: `$HF render -q delivery --fps 30` (`$HF` is the HyperFrames CLI, as the first paragraph of `hyperframes-recipes.md` defines it); then `scripts/final-encode.sh` applies speed, loudness (-14 LUFS, true peak target -1.5 dBTP) and this preset in a single encode and measures the result ("Speed and final encode" in the recipes).
 - Light version, only if the piece goes by email or a messaging app and the master does not fit: `<slug>-light.mp4` in `export/`, at 720x1280 capped at 1.9 Mbps, about 11 MB per minute even if the piece has a lot of animation, and sharp on the phone: `ffmpeg -i final.mp4 -vf "scale=720:1280:flags=lanczos" -c:v libx264 -preset slow -crf 23 -maxrate 1900k -bufsize 3800k -pix_fmt yuv420p -color_primaries bt709 -color_trc bt709 -colorspace bt709 -c:a aac -b:a 128k -movflags +faststart final-light.mp4`. Without `-bufsize`, x264 ignores the `-maxrate` cap. When done, check that it lasts the same as the master (an interrupted encode leaves a short file that looks valid).
 
 ## Platform limits (verified on 2026-10-27)

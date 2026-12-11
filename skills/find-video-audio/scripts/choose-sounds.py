@@ -15,9 +15,10 @@ required: with them the user judges whether the sound fits. "file" and "favorite
 The page's own texts are the LABELS below, in English. To show the page in the user's language, write
 <candidates_dir>/labels.json with the keys to replace (any subset of LABELS, plus "lang" for the page language).
 
-Writes <candidates_dir>/choose-sounds.html. For the choice to be saved automatically as "chosen" in sounds.json,
-serve it with
+Writes <candidates_dir>/choose-sounds.html. If the analyze-video skill is installed next to this one, serve it with
   python3 <skills>/analyze-video/scripts/serve-choice-page.py <candidates_dir> 8767 sounds.json choose-sounds.html
+and every choice is saved automatically as "chosen" in sounds.json. Opened as a file, the page shows the choice in a
+box with a "Copy choice" button, for the user to paste in the chat.
 The default title is the name of the piece folder (two levels above <candidates_dir>).
 """
 import html, json, os, sys

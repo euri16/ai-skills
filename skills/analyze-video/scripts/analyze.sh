@@ -34,6 +34,8 @@ if [ -z "$(ffprobe -v error -select_streams V -show_entries stream=index -of csv
   exit 0
 fi
 shots="$("$here/scenes.sh" "$video")"
+# A clip too short for scene detection (under ~0.4 s) returns no shots: treat it as a single shot.
+[ -n "$shots" ] || shots="$(python3 -c "import sys; d=float(sys.argv[1]); print(f'0\t{d}\t{d/2}')" "$dur")"
 n="$(printf '%s\n' "$shots" | grep -c .)"
 # One frame per shot and one every ~3 s inside long shots. At most 24.
 times="$(python3 - "$dur" "$n" <<PY
@@ -48,7 +50,8 @@ for a, b, m in ((float(x) for x in s) for s in shots):
 if len(mids) > 24:
     k = len(mids) / 24
     mids = [mids[int(i * k)] for i in range(24)]
-print(" ".join(f"{t:.1f}" for t in mids))
+last = int((dur - 0.02) * 10) / 10            # the last 0.1 s step that still has a frame (clips of a fraction of a second)
+print(" ".join(f"{min(t, last):.1f}" for t in mids))
 PY
 )"
 "$here/frames.sh" "$video" "$out/frames" $times >/dev/null

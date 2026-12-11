@@ -3,7 +3,8 @@
 
 Usage: python3 serve-choice-page.py <dir> [port] [file.json] [page.html]
    (defaults 8766, sentences.json and choose-takes.html; run in the background)
-Open http://localhost:<port>/<page>. Serves the take choice page of analyze-video and the sounds page of
+Open http://localhost:<port>/<page>. It listens on 127.0.0.1; $CHOICE_PAGE_HOST sets another address, for a user who
+opens the page from another device of a private network they trust (the server has no authentication). Serves the take choice page of analyze-video and the sounds page of
 find-video-audio (`serve-choice-page.py <candidates_dir> 8767 sounds.json choose-sounds.html`). The JSON file is a list
 of rows, each with "clip" as id.
 
@@ -49,5 +50,6 @@ class Handler(SimpleHTTPRequestHandler):
         print(f"{clip}: {choice}", flush=True)
         return self._json({"ok": True})
 
-print(f"http://localhost:{port}/{page}", flush=True)
-ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, directory=tdir)).serve_forever()
+host = os.environ.get("CHOICE_PAGE_HOST") or "127.0.0.1"
+print(f"http://{'localhost' if host in ('127.0.0.1', '0.0.0.0', '::') else host}:{port}/{page}", flush=True)
+ThreadingHTTPServer((host, port), partial(Handler, directory=tdir)).serve_forever()

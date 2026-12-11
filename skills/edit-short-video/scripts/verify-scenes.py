@@ -2,23 +2,27 @@
 """Check the scene timing of a visual video (a piece with no camera take) against its reading time or its voice-over.
 
 Usage: python3 verify-scenes.py <project_dir> [--cps N]
---cps sets the reading ceiling in characters per second for the language of the piece (default 17, a conservative
-value; a language read faster or slower takes its own published figure).
+--cps sets the reading ceiling in characters per second for the language of the piece (default 22; a language read
+faster or slower, or one written without spaces between words, takes its own figure).
 Reads index.html and, when the composition has <audio id="voice">, cut.json. A scene is an element with the classes
 "scene" and "clip". Exit code 1 if a check fails or if there is nothing to check; 2 for wrong arguments.
 
 Always:
-- there is at least one scene, every scene has data-start, data-duration and data-visual-seconds, and all of them sit
-  on the same track;
-- starts and durations fall on whole frames at 30 fps, the first scene starts at 0, each scene starts where the
-  previous one ends and the last one ends with the composition (data-duration of the root).
+- there is at least one scene, every scene has data-start, data-duration and data-visual-seconds, and two consecutive
+  scenes sit on different tracks (the template alternates 3 and 2), since they share the screen during a transition;
+- data-transition is absent ("behind", the default), "side" or "object", and "object" is used at most once;
+- starts and durations fall on whole frames at 30 fps, the first scene starts at 0, each scene stays on screen until
+  the next one starts plus the overlap of the next one's transition (0.5 s behind, 0.7 s side or object), and the
+  last one ends with the composition (data-duration of the root). A scene's own time, the one its reading is checked
+  against, runs from its start to the next scene's start.
 
 Without voice (no <audio id="voice">), what is written on screen is the script and each screen is timed by reading:
 - read text is the text inside the elements with class "read" of the scene; labels outside them get a glance and
   are not counted;
-- a scene needs: 0.45 s of entry (not the first scene) + its reading time, the larger of 1 s and its characters
-  divided by the reading ceiling (a scene with no read text needs none, and then must declare a visual) + data-visual-seconds (the time
-  its lead visual takes to act, 0 if it has none) + 0.8 s of hold on the last scene;
+- a scene needs: 0.45 s of entry (not the first scene) + its reading time, 0.5 s plus 0.25 s per word read (about 4
+  words per second) and never faster than the reading ceiling in characters per second (a scene with no read text
+  needs none, and then must declare a visual) + data-visual-seconds (the time its lead visual takes to act, 0 if it has
+  none) + 0.8 s of hold on the last scene;
 - it fails if a scene lasts less than that, or over 1.5 s more (a screen left up once it has been read drags);
 - it fails if there is no <audio> from assets/music/ (music carries a piece without voice) or if the composition has
   subtitle clips (class "cap"): there is no speech to subtitle.
@@ -31,12 +35,14 @@ With voice (<audio id="voice" src="voice.wav">), the voice sets the timing:
   is heard;
 - there is at least one subtitle clip (class "cap"), and none starts before the voice or ends after the composition.
 """
-import json, math, os, sys
+import json, math, os, re, sys
 from html.parser import HTMLParser
 
 FPS = 30
-CPS, MIN_READ = 17.0, 1.0          # default reading ceiling in characters per second (--cps) and the shortest reading time
+CPS = 22.0                         # default reading ceiling in characters per second (--cps)
+READ_BASE, READ_WORD = 0.5, 0.25   # reading time: 0.5 s plus 0.25 s per word read
 ENTRY, CLOSE_HOLD, SLACK = 0.45, 0.8, 1.5
+OVERLAP = {"behind": 0.5, "side": 0.7, "object": 0.7}   # seconds two scenes share the screen during each transition
 LEAD = 0.3                         # a voiced scene starts this long before the first word of its beat
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 
@@ -81,8 +87,10 @@ class Page(HTMLParser):
             self.scenes.append(scene)
         if tag not in VOID:
             self.stack.append((tag, scene, "read" in classes))
+        self.handle_data(" ")
 
     def handle_endtag(self, tag):
+        self.handle_data(" ")
         for k in range(len(self.stack) - 1, -1, -1):
             if self.stack[k][0] == tag:
                 del self.stack[k:]
@@ -134,8 +142,17 @@ if failures:
         print("FAIL", f)
     sys.exit(1)
 
-if len({s["attrs"].get("data-track-index") for s in scenes}) != 1:
-    failures.append("the scenes are not all on the same track (data-track-index)")
+for prev, s in zip(scenes, scenes[1:]):
+    if prev["attrs"].get("data-track-index") == s["attrs"].get("data-track-index"):
+        failures.append(f"{prev['label']} and {s['label']} sit on the same track: consecutive scenes alternate tracks (3 and 2)")
+for s in scenes:
+    s["transition"] = s["attrs"].get("data-transition", "behind")
+    if s["transition"] not in OVERLAP:
+        failures.append(f"{s['label']}: data-transition {s['transition']!r} is not \"side\" or \"object\" (or absent, for behind)")
+        s["transition"] = "behind"
+objects = [s["label"] for s in scenes if s["transition"] == "object"]
+if len(objects) > 1:
+    failures.append(f"\"object\" transitions in {', '.join(objects)}: one object becomes the next at most once per piece")
 if not on_frame(total):
     failures.append(f"the composition lasts {total} s, which is not a whole number of frames at {FPS} fps")
 for s in scenes:
@@ -144,10 +161,13 @@ for s in scenes:
 if abs(scenes[0]["start"]) > 1e-6:
     failures.append(f"{scenes[0]['label']} starts at {scenes[0]['start']} s: the first scene starts at 0, on frame 0")
 for prev, s in zip(scenes, scenes[1:]):
+    prev["own"] = s["start"] - prev["start"]
+    want = s["start"] + OVERLAP[s["transition"]]
     end = prev["start"] + prev["dur"]
-    if abs(end - s["start"]) > 1e-3:
-        failures.append(f"{s['label']} starts at {s['start']:.3f} s and {prev['label']} ends at {end:.3f} s: "
-                        + ("they overlap" if s["start"] < end else "the screen is empty between them"))
+    if abs(end - want) > 1e-3:
+        failures.append(f"{prev['label']} is on screen until {end:.3f} s and should stay until {want:.3f} s: the start of "
+                        f"{s['label']} plus the {OVERLAP[s['transition']]} s of its {s['transition']} transition")
+scenes[-1]["own"] = scenes[-1]["dur"]
 end = scenes[-1]["start"] + scenes[-1]["dur"]
 if abs(end - total) > 1e-3:
     failures.append(f"{scenes[-1]['label']} ends at {end:.3f} s and the composition at {total:.3f} s")
@@ -161,21 +181,21 @@ if voice is None:
     if page.caps:
         failures.append(f"{len(page.caps)} subtitle clips (class \"cap\") in a composition without <audio id=\"voice\">")
     for k, s in enumerate(scenes):
-        chars = len(s["text"])
+        chars, words = len(s["text"]), len(re.findall(r"\w+(?:['’-]\w+)*", s["text"]))
         if not chars and s["visual"] <= 0:
             failures.append(f"{s['label']} has no read text (class \"read\") and no data-visual-seconds: an empty screen")
-        reading = max(MIN_READ, chars / CPS) if chars else 0
+        reading = max(READ_BASE + READ_WORD * words, chars / CPS) if chars else 0
         need = (ENTRY if k else 0) + reading + s["visual"] + (CLOSE_HOLD if k == len(scenes) - 1 else 0)
         low = math.ceil(need * FPS - 1e-6) / FPS
+        own = s["own"]
         verdict = "ok"
-        if s["dur"] < low - 1e-6:
-            verdict = f"short by {low - s['dur']:.2f} s"
-            failures.append(f"{s['label']} lasts {s['dur']:.2f} s and needs {low:.2f} s to be read ({chars} characters)")
-        elif s["dur"] > low + SLACK + 1e-6:
-            verdict = f"long by {s['dur'] - low - SLACK:.2f} s"
-            failures.append(f"{s['label']} lasts {s['dur']:.2f} s, over {SLACK} s more than the {low:.2f} s it needs: it drags")
-        rows.append(f"{s['label']}: {len(s['text'].split())} words, {chars} characters, needs {low:.2f} s, "
-                    f"lasts {s['dur']:.2f} s, {verdict}")
+        if own < low - 1e-6:
+            verdict = f"short by {low - own:.2f} s"
+            failures.append(f"{s['label']} has {own:.2f} s and needs {low:.2f} s to be read ({words} words, {chars} characters)")
+        elif own > low + SLACK + 1e-6:
+            verdict = f"long by {own - low - SLACK:.2f} s"
+            failures.append(f"{s['label']} has {own:.2f} s, over {SLACK} s more than the {low:.2f} s it needs: it drags")
+        rows.append(f"{s['label']}: {words} words, {chars} characters, needs {low:.2f} s, has {own:.2f} s, {verdict}")
 else:
     mode = "with voice"
     cut_path = os.path.join(project, "cut.json")

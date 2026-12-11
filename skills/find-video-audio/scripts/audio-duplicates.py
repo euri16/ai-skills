@@ -2,7 +2,8 @@
 """Finds duplicates by audio content (not by bytes or by name) among the files of one or more folders.
 
 Usage: python3 audio-duplicates.py <folder> [<folder> ...]
-Run with the python3 that has numpy (without -I, which hides the user's packages). Needs ffmpeg.
+Run with the python3 that has numpy (without -I, which hides the user's packages), or with
+uv run -q --with numpy python audio-duplicates.py <folder> [...]. Needs ffmpeg.
 Exits 2 if a folder does not exist and 1 if the folders hold no readable audio; finding no pairs exits 0.
 
 How it decides: trims each file's silence, compares their band spectrograms sliding the shorter one

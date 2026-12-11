@@ -1,6 +1,6 @@
 # Semantic sound catalog
 
-What plays in each situation. Each entry gives the sound type, its character, the level relative to the voice, search terms (in English, which is how the catalogs are tagged) and when not to use it. Every sound is described in generic terms: the recognizable sound of a product, a platform, a film or a song belongs to someone else and is not searched for. Level parameters are starting points: what matters is that the sound feels part of the movement and never draws attention to itself.
+What plays in each situation. Each entry gives the sound type, its character, the level relative to the voice, search terms (in English, which is how the catalogs are tagged; "Search terms" says how to use them in each source) and when not to use it. Every sound is described in generic terms: the recognizable sound of a product, a platform, a film or a song belongs to someone else and is not searched for. Level parameters are starting points: what matters is that the sound feels part of the movement and never draws attention to itself.
 
 ## Brand motif (optional sound identity)
 
@@ -9,7 +9,7 @@ A brand can have a short motif that repeats, with different timbres, in the impo
 - The notes never change; what changes is the timbre, the register and the duration depending on the sound. Transposition only if a whole piece uses music in another key and it clashes, and in that case it is noted in `piece.md`.
 - It lives in the important moments: main emphasis hit, block transition and success. Never in the cut hit, the dry hit, the ticks or the pops. At most four appearances per video, or fewer if the brand guide's "Sound identity" sets a lower limit.
 - Typical dressings: main emphasis hit (the motif as a synthesized low bass that takes its attack from the click of the brand's hit), block transition (the same tuned bass when an air riser lands, about 20 dB under the riser) and success (the motif on a bright marimba or bell). With those three the motif covers its moments; do not add more dressings without a piece-specific reason.
-- Generators (they need numpy and ffmpeg; every option is written as a WAV plus a "0 ..." file with all of them in a row, for listening):
+- Generators (they need numpy and ffmpeg: run them with the `python3` that has numpy, or with `uv run -q --with numpy python scripts/<generator>.py …`; every option is written as a WAV plus a "0 ..." file with all of them in a row, for listening):
   - `scripts/tuned-hit-gen.py <output> <hit.wav> <options.tsv>`: the motif as a synthesized low bass with the hit's click on top (only the click is taken from the hit, not its body), in "joined" and "single hit" variants, each normalized to the same peak. `options.tsv`: `name<TAB>note1<TAB>note2` (notes such as E2, A2, F#2).
   - `scripts/motif-gen.py <output> <hit.wav> <level 0-1> <options.tsv>`: motif on a synthesized marimba, alone and over the hit. `<level>` is the motif peak relative to the hit peak (0.5 is 6 dB under it). `options.tsv`: `name<TAB>note1<TAB>note2[<TAB>gap<TAB>ring<TAB>vel1]`.
   - `scripts/synth-riser.py <output> <hit_without_motif.wav> <reference_riser.wav> <bass_dB> --notes <note1>,<note2>`: clean air and tonal risers that land on the motif (bass register, octave 2), next to a reference riser. `<bass_dB>` is the gain added to the motif bass: at 0 it peaks just under the riser, at -20 about 20 dB under it.
@@ -122,6 +122,13 @@ The formats are the workspace's own (`editorial/`); these rows are common ones. 
 | Sketch | Whatever the premise asks for; can be cliche on purpose | free | the joke's (soap opera, suspense, epic) | 16 to 18 dB under the voice, and cut dry at the punchline |
 | Dense explanation, sensitive topic | None | | | |
 
-## Freesound search terms
+## Search terms
 
-Useful filters: `license:"Creative Commons 0"` for CC0; `duration:[0.1 TO 1.5]` for system SFX; `duration:[20 TO 120]` for beds; `tag:loop` for loops; `type:wav`. Sort by `rating_desc` or `downloads_desc` and always have the top three results reviewed by listening.
+The terms of the tables above work in every source:
+
+- **uisfx**, for interface moments: most situations have a cue with the same name (a click is `press`; `notification`, `success`, `error`, `warning` and `loading` are themselves). `python3 -I scripts/uisfx.py list --cue <cue>` shows it in every style.
+- **Freesound** (`scripts/freesound-search.sh "<term>"`): `--min 0.1 --max 1.5` for system SFX, `--min 20 --max 120` for beds, `--tag loop` for loops, and `--sort rating_desc` (the default) or `downloads_desc`.
+- **Pixabay**, searched by the user: give them the search links, `https://pixabay.com/sound-effects/search/<term>/` for effects and `https://pixabay.com/music/search/<term>/` for music (spaces as `%20`). For music, search by character and instrument ("warm acoustic guitar", "uplifting folk", "lofi chill"), and ask the user to read on each track page its genre, mood, movement, duration and whether it says "Content ID Registered". A track longer than the piece needs no loop.
+- **Mixkit and Incompetech**: the same terms in their own search.
+
+Always have the top three results reviewed by listening.

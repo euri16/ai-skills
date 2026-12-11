@@ -18,7 +18,7 @@ When a specific instant is needed (a gesture, a hand in a certain place, an expr
    uv run -q --with pillow python scripts/frame-sheet.py <video> <work>/fine-<take>.png <start> 0.84 --fps 12.5 --crop <x,y,w,h> --width 300 --cols 11
    ```
 
-4. **Present the candidates.** Extract 3 to 4 frames at full resolution (`ffmpeg -ss <t> -i <video> -frames:v 1`), compose them side by side with their number, take and time, open the image with `open` and recommend one saying what is seen (where the hand is, how the mouth is, the eyes).
-5. **If it does not exist.** Say precisely what does not appear in any take (for example, "while the finger points at the screen the eyes look down; they come back to the camera only when the hand has dropped") and propose the ways out: a new photo taken for the piece or an AI edit of the closest take with `generate-ai-images`.
+4. **Present the candidates.** Extract 3 to 4 frames at full resolution (`ffmpeg -ss <t> -i <video> -frames:v 1`), compose them side by side with their number, take and time, show the image to the user (see "Where it runs" in `SKILL.md`) and recommend one saying what is seen (where the hand is, how the mouth is, the eyes).
+5. **If it does not exist.** Say precisely what does not appear in any take (for example, "while the finger points at the screen the eyes look down; they come back to the camera only when the hand has dropped") and propose the ways out: a new photo taken for the piece or, if the `generate-ai-images` skill is installed, an AI edit of the closest take with it.
 
 Everything goes in the piece's folder (`cover-src/frames/` for a cover, `edit/tests/` for the edit).

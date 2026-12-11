@@ -39,8 +39,13 @@ if not n: sys.exit("no frames in that stretch")
 rows = (n + cols - 1) // cols
 sheet = Image.new("RGB", (cols * width, rows * height), bg)
 d = ImageDraw.Draw(sheet)
-try: f = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial Bold.ttf", max(14, width // 11))
-except OSError: f = ImageFont.load_default()
+f = None
+for font in ("/System/Library/Fonts/Supplemental/Arial Bold.ttf",                    # macOS
+             "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",       # Linux
+             "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"):
+    try: f = ImageFont.truetype(font, max(14, width // 11)); break
+    except OSError: pass
+if f is None: f = ImageFont.load_default()
 for k in range(n):
     im = Image.frombytes("RGB", (width, height), raw[k * width * height * 3:(k + 1) * width * height * 3])
     cx, cy = (k % cols) * width, (k // cols) * height

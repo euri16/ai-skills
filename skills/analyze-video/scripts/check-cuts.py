@@ -3,7 +3,7 @@
 
 Usage: check-cuts.py <recording_dir> <takes_dir> <output_dir> [chosen|favorite]
 Columns: 0.12 s before the in point · in point · last frame of the cut (0.02 s before the out point) · 0.12 s after the
-out point. Each frame is cropped to the face area cuts.py wrote in the row ("face"), with margin around it; a row without
+out point (or the last frame of the clip, when the take ends with it). Each frame is cropped to the face area cuts.py wrote in the row ("face"), with margin around it; a row without
 it shows the center of the frame.
 A cut is right when the in point looks the same as the settled moment before the voice (without the face changing
 from rest to speaking) and the out point does not show the face relaxing, looking away or the body moving.
@@ -15,6 +15,10 @@ rec, tdir, out = sys.argv[1:4]
 which = sys.argv[4] if len(sys.argv) > 4 else "chosen"
 os.makedirs(out, exist_ok=True)
 sentences = json.load(open(os.path.join(tdir, "sentences.json")))
+def take_file(row, k):
+    """File of take k of a row: the row's own, or the one "take_file" gives for that take (the takes of one sentence can
+    come from several clips)."""
+    return row.get("take_file", {}).get(str(k), row["file"])
 tmp = tempfile.mkdtemp()
 rows = []
 
@@ -29,10 +33,13 @@ for f in sentences:
     lab = f.get(which) or f.get("favorite")
     if not lab or lab not in f.get("cuts", {}): continue
     a, b = f["cuts"][lab]
+    src = os.path.join(rec, take_file(f, int(lab.split()[1].split("+")[0])))
+    end = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", src],
+                               capture_output=True, text=True).stdout)
     imgs = []
-    for i, t in enumerate([a - 0.12, a, b - 0.02, b + 0.12]):
+    for i, t in enumerate([a - 0.12, a, b - 0.02, min(b + 0.12, end - 0.05)]):   # a take that ends with the clip has no frame after it
         o = os.path.join(tmp, f"{f['clip']}-{i}.png")
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{max(0, t):.3f}", "-i", os.path.join(rec, f["file"]), "-frames:v", "1",
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{max(0, t):.3f}", "-i", src, "-frames:v", "1",
                         "-vf", f"{crop(f.get('face') or (0.34, 0.36, 0.66, 0.54))},scale=220:220:force_original_aspect_ratio=decrease,"
                                "pad=220:220:(ow-iw)/2:(oh-ih)/2", o], check=True)
         imgs.append(o)

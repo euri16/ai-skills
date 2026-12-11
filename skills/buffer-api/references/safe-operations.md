@@ -5,16 +5,21 @@
 1. Rehearsal without `--yes`: the CLI shows the plan and validates locally
    (text, media, time, queue, daily limit, channel).
 2. If server certainty is needed, `--check`: a temporary draft that is
-   deleted on the spot along with its media.
+   deleted on the spot. Its uploaded media stays registered and the real run
+   reuses it.
 3. Present the full plan to the user: channel, time with
    its zone (and the secondary zone if configured), file, cover, full text
    and title.
-4. Authorization with the agent's structured question tool (for example
-   `AskUserQuestion`).
+4. Explicit authorization. A plan with a caption or other long text is
+   asked about in the chat, below the plan, because a structured question
+   dialog can hide the chat; a short one can go through the agent's
+   structured question tool (for example `AskUserQuestion`).
 5. One run with `--yes`. Do not retry in a loop: if it fails, read the state
    (`queue`, `posts list --status draft,error`) before repeating, so as not
    to duplicate posts.
-6. Verify with `post get <id>` or `queue`.
+6. Verify with `post get <id>`, which also returns the channel metadata
+   (AI flag, Instagram type and feed, YouTube title, category and privacy),
+   or `queue`.
 
 ## What is irreversible
 
@@ -35,19 +40,40 @@
   warns if the response carries another `schedulingType`. In notification
   mode, `sent` only means the notification was sent, and without a phone
   with the Buffer app nothing arrives.
-- The media must stay alive until publication. Never delete by hand a blob
+- The media must stay alive until publication. Never delete by hand a file
   listed in the media registry (`BUFFER_STATE_DIR/media.json`) with a
-  pending post; `media cleanup` already respects them. Losing the registry
-  means `media cleanup` can no longer find those blobs, so keep it in a
-  stable, git-ignored folder of the workspace.
-- The URL of a deleted blob may keep responding 200 for a few seconds
-  because of the cache; without cache it gives 404.
+  pending post; `media del` and `media cleanup` already respect them.
+  Losing the registry means `media cleanup` can no longer find those files,
+  so keep it in a stable, git-ignored folder of the workspace. The registry
+  is per machine: when posts are scheduled from more than one machine,
+  point `BUFFER_STATE_DIR` at a folder they share, or each machine cleans
+  up only its own uploads.
+- `createPost` with a video of tens of MB takes several minutes per channel
+  (the upload plus Buffer processing the file before it answers). A
+  `no connection to … fetch failed` after that wait does not mean the
+  network is down: check `posts list --status draft` and `media cleanup`
+  for leftovers, then repeat only that channel.
+- The URL of a deleted file may keep responding 200 for a while because of
+  caching: on Vercel Blob a few seconds; on an R2 bucket behind a custom
+  domain, the Cloudflare edge serves its cached copy (`cf-cache-status:
+  HIT`, even with another query string) until it expires. The object is
+  already gone from the bucket and its space freed; check it with
+  `wrangler r2 object get <bucket>/<key> --remote --pipe`, which answers
+  "The specified key does not exist".
 - `posts list` also includes posts already published on the networks,
   imported by Buffer, with status `sent`. For what is scheduled, filter
   `--status scheduled`.
 - In `posts`, the `startDate` filter returns an empty list even when there
   are posts in the range; filter by date with `dueAt: {start, end}`, which
   on sent posts matches `sentAt`.
+- YouTube can reject a scheduled Short at publishing time with "The daily
+  posting limit for this channel has been reached!" even within the figure
+  `dailyPostingLimits` reports for the channel: two Shorts scheduled for the
+  same day can both end in `error` (checked 2026-11-20). Schedule one Short
+  a day per YouTube channel, and after each YouTube time check for an
+  `error` (`posts list --status error`, or the sync of
+  `schedule-social-piece` when it is installed): the post stays in Buffer
+  with that status and is rescheduled with `post edit <id> --at`.
 - The channels' time zone in Buffer only affects `--mode queue` and the day
   that counts toward the daily limit; `--at` always sends the exact time in
   UTC.

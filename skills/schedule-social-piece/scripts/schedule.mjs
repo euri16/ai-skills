@@ -2,17 +2,20 @@
 // schedule: schedules in Buffer an approved piece from social/<piece>/, channel by channel,
 // from its piece record (piece.md), and keeps the record up to date when Buffer publishes.
 //
-//   schedule plan <piece> [--channels instagram,tiktok,youtube] [--check]
-//       Reads piece.md, prepares each channel's video (cover stuck on as the first frames on
-//       Instagram, TikTok and YouTube) and shows the `buffer post create` plan. --check validates on the
-//       server with a temporary draft. Schedules nothing.
-//   schedule run <piece> [--channels …] --yes
-//       Schedules each channel and writes "Status: scheduled (…)" and "Buffer: <id>" in piece.md.
+//   schedule plan <piece> [--channels instagram,tiktok,youtube] [--check] [--now]
+//       Reads piece.md, prepares each channel's media (a video with the cover stuck on as the first frames on
+//       Instagram, TikTok and YouTube; or, for a carousel without video, the approved slides slides/01.png… as
+//       JPEG in export/ for Instagram) and shows the `buffer post create` plan. --check validates on the server
+//       with a temporary draft. Schedules nothing.
+//   schedule run <piece> [--channels …] [--now] --yes
+//       Schedules each channel and writes "Status: scheduled (…)" and "Buffer: <id>" in piece.md. --now publishes
+//       right away instead of at the Schedule time, and writes the publishing time in that field.
 //   schedule cover <piece> [--channel instagram|tiktok|youtube]
 //       Only generates the video with the cover stuck on and a control frame.
 //   schedule sync [<piece>] [--write]
 //       Checks in Buffer the scheduled posts of the piece records; with --write it moves the sent ones to
-//       "published (date)" with the link and cleans up their media.
+//       "published (date)" with the link, writes "error in Buffer (date): …" in the ones that failed and cleans up
+//       the media of the published ones.
 //
 // Rules: only schedules sections with "Status: approved" and "Schedule: YYYY-MM-DD HH:MM"; never invents
 // captions or titles. Time zone of the schedule, first match wins: a zone written in the field
@@ -22,20 +25,28 @@
 // The YouTube category is "- Category: <id>" in the YouTube section; without it buffer.mjs falls back to
 // BUFFER_YOUTUBE_CATEGORY, and with neither the channel is blocked.
 //
-// Environment: same as buffer.mjs (BUFFER_API_KEY, BLOB_READ_WRITE_TOKEN, BUFFER_TIMEZONE,
+// When the sibling edit-short-video skill has its compressed-audio test, a video is only scheduled once the user
+// listened to that exact export through it (edit/compressed-audio.json); without that skill, the plan warns.
+//
+// Environment: same as buffer.mjs (BUFFER_API_KEY, the media store variables, BUFFER_TIMEZONE,
 // BUFFER_SECONDARY_TIMEZONE, BUFFER_QUEUE_LIMIT, BUFFER_YOUTUBE_CATEGORY, BUFFER_STATE_DIR, WORKSPACE_ROOT,
 // BUFFER_API_URL, BUFFER_ORGANIZATION). "- AI: yes" in the piece record header flags every channel as AI-generated;
 // in a channel's section, only that channel.
 // Pieces live in <workspace>/social/.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { getPost, fmtLocal, parseArgs, WORKSPACE } from '../../buffer-api/scripts/buffer.mjs';
+import { getPost, fmtLocal, displayTz, parseArgs, WORKSPACE } from '../../buffer-api/scripts/buffer.mjs';
 
 const ROOT = WORKSPACE;
-const BUFFER_CLI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../buffer-api/scripts/buffer.mjs');
+const SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
+const BUFFER_CLI = path.resolve(SCRIPTS, '../../buffer-api/scripts/buffer.mjs');
+// Optional: edit-short-video's compressed-audio test and the state it leaves in the piece.
+const AUDIO_TEST = path.resolve(SCRIPTS, '../../edit-short-video/scripts/compressed-audio-test.py');
+const AUDIO_STATE = path.join('edit', 'compressed-audio.json');
 const SOCIAL = path.join(ROOT, 'social');
 const RECORD = 'piece.md';
 const die = (m, c = 1) => { console.error(`schedule: ${m}`); process.exit(Number.isInteger(c) ? c : 1); };
@@ -48,6 +59,11 @@ const CHANNELS = {
   youtube: { heading: /^## YouTube( Shorts)?\s*$/m, suffixes: ['youtube', 'shorts', 'yt'], coverFrame: true, label: 'YouTube' },
 };
 const COVER_FRAMES = 2;
+const AAC_PRIMING = 1024; // samples ffmpeg's native AAC encoder adds at the start
+// The Instagram app brings the sound in a moment after the image when a Reel starts or loops: a syllable in the
+// first tenths of a second is lost. The video has to stay silent at least this long before the first sound.
+const MIN_LEAD_IN = 0.4;
+const BT709 = 'setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709';
 
 function pieceDir(arg) {
   const c = [arg, path.join(ROOT, arg), path.join(SOCIAL, arg)].find(d => fs.existsSync(path.join(d, RECORD)));
@@ -120,6 +136,65 @@ function probe(file) {
 }
 const newer = (out, ...ins) => fs.existsSync(out) && ins.every(i => fs.statSync(out).mtimeMs > fs.statSync(i).mtimeMs);
 
+// JPEG at quality 92: sips on macOS; elsewhere Pillow through uv, with the same quality.
+function toJpeg(src, out) {
+  const r = process.platform === 'darwin'
+    ? spawnSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '92', src, '--out', out], { encoding: 'utf8' })
+    : spawnSync('uv', ['run', '-q', '--with', 'pillow', 'python', '-c',
+      "import sys; from PIL import Image; Image.open(sys.argv[1]).convert('RGB').save(sys.argv[2], 'JPEG', quality=92)", src, out], { encoding: 'utf8' });
+  if (r.error) die(`converting slides to JPEG needs ${process.platform === 'darwin' ? 'sips' : 'uv (https://docs.astral.sh/uv/)'}: ${r.error.message}`, 2);
+  if (r.status !== 0) die(`could not convert ${path.relative(ROOT, src)} to JPEG: ${(r.stderr || '').trim().slice(-300)}`);
+}
+
+// Carousel: the approved slides slides/01.png… become export/01.jpg… (regenerated when a PNG changes), because
+// Instagram only takes JPEG images. Slides already in JPEG are used as they are.
+function carouselSlides(dir) {
+  const all = ls(path.join(dir, 'slides')).filter(f => /^\d{2}\.(png|jpe?g)$/i.test(path.basename(f))).sort();
+  const pngs = all.filter(f => /\.png$/i.test(f)); const src = pngs.length ? pngs : all;
+  if (!src.length) return null;
+  fs.mkdirSync(path.join(dir, 'export'), { recursive: true });
+  return src.map(f => {
+    if (!/\.png$/i.test(f)) return f;
+    const out = path.join(dir, 'export', path.basename(f).replace(/\.png$/i, '.jpg'));
+    if (!newer(out, f)) toJpeg(f, out);
+    return out;
+  });
+}
+
+// Seconds before the first sound of a video (null without an audio stream), read in its first 2 seconds.
+function firstSound(file) {
+  if (!probe(file).audio) return null;
+  const sd = spawnSync('ffmpeg', ['-v', 'info', '-t', '2', '-i', file, '-af', 'silencedetect=n=-40dB:d=0.05', '-f', 'null', '-'], { encoding: 'utf8' }).stderr || '';
+  const start = /silence_start: (-?[\d.]+)/.exec(sd); // the first silence, if the file opens with one
+  if (!start || Number(start[1]) >= 0.01) return 0;
+  const end = /silence_end: ([\d.]+)/.exec(sd);
+  return end ? Number(end[1]) : 2;
+}
+
+// The compressed-audio listening of an export (edit-short-video's compressed-audio test, when that skill is
+// installed): platforms can serve a low-bitrate HE-AAC stream where effects under the voice come out garbled, and
+// only listening catches it. A video is scheduled only when the user listened and approved that exact file.
+const listened = new Map();
+function compressedAudioCheck(dir, file) {
+  if (!listened.has(file)) {
+    let res = {};
+    if (!fs.existsSync(AUDIO_TEST)) res.warning = 'no compressed-audio test available (edit-short-video is not installed beside this skill): listen to the export at a low bitrate before approving';
+    else {
+      const state = path.join(dir, AUDIO_STATE);
+      const fix = `run python3 ${path.relative(ROOT, AUDIO_TEST)} ${path.relative(ROOT, dir)} --export ${path.relative(ROOT, file)} from ${ROOT}, let the user listen and, with their approval, repeat it with --listened`;
+      if (!fs.existsSync(state)) res.problem = `the export has no compressed-audio listening: ${fix}`;
+      else {
+        const st = JSON.parse(fs.readFileSync(state, 'utf8'));
+        const sha1 = crypto.createHash('sha1').update(fs.readFileSync(file)).digest('hex');
+        if (st.sha1 !== sha1) res.problem = `the export changed after its compressed-audio test: ${fix}`;
+        else if (!st.listened) res.problem = `the compressed-audio test is not listened and approved: ${fix}`;
+      }
+    }
+    listened.set(file, res);
+  }
+  return listened.get(file);
+}
+
 // Video with the cover stuck on as the first COVER_FRAMES frames; Buffer takes frame 0 as the cover.
 function coverVideo(dir, slug, key, video, cover) {
   const outFile = path.join(dir, 'export', `${slug}-${key}-buffer.mp4`);
@@ -128,10 +203,17 @@ function coverVideo(dir, slug, key, video, cover) {
   if (!newer(outFile, video, cover)) {
     const dur = (COVER_FRAMES / p.fps).toFixed(6);
     const args = ['-v', 'error', '-y', '-loop', '1', '-framerate', p.fpsStr, '-t', dur, '-i', cover, '-i', video, '-f', 'lavfi', '-t', dur, '-i', 'anullsrc=r=48000:cl=stereo',
-      '-filter_complex', `[0:v]scale=${p.width}:${p.height}:force_original_aspect_ratio=increase,crop=${p.width}:${p.height},setsar=1,format=yuv420p,fps=${p.fpsStr}[c];[1:v]setsar=1,format=yuv420p,fps=${p.fpsStr}[v];` +
-        (p.audio ? `[2:a]aformat=sample_rates=48000:channel_layouts=stereo[s];[1:a]aformat=sample_rates=48000:channel_layouts=stereo[a];[c][s][v][a]concat=n=2:v=1:a=1[ov][oa]` : `[c][v]concat=n=2:v=1:a=0[ov]`),
-      '-map', '[ov]', ...(p.audio ? ['-map', '[oa]', '-c:a', 'aac', '-b:a', '256k'] : []),
-      '-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-r', p.fpsStr, '-movflags', '+faststart', outFile];
+      // The cover goes to YUV with the BT.709 matrix the file is tagged with; setparams writes the tags on every ffmpeg version.
+      '-filter_complex', `[0:v]scale=${p.width}:${p.height}:force_original_aspect_ratio=increase,crop=${p.width}:${p.height},setsar=1,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,${BT709},fps=${p.fpsStr}[c];[1:v]setsar=1,format=yuv420p,${BT709},fps=${p.fpsStr}[v];` +
+        (p.audio ? `[2:a]aformat=sample_rates=48000:channel_layouts=stereo[s];[1:a]aformat=sample_rates=48000:channel_layouts=stereo[a];[c][s][v][a]concat=n=2:v=1:a=1[ov][ca];[ca]atrim=start_sample=${AAC_PRIMING},asetpts=PTS-STARTPTS[oa]` : `[c][v]concat=n=2:v=1:a=0[ov]`),
+      // Instagram Reels spec, which TikTok and YouTube also accept: AAC at 128 kbps and 48 kHz at most, no edit lists,
+      // moov atom at the front. Without an edit list the player would play the AAC encoder priming and the B-frame
+      // delay: the audio is trimmed by the priming samples and the video uses negative composition offsets, so both
+      // start at 0 and stay in sync.
+      '-map', '[ov]', ...(p.audio ? ['-map', '[oa]', '-c:a', 'aac', '-b:a', '128k', '-ar', '48000'] : []),
+      '-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-r', p.fpsStr,
+      '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709',
+      '-use_editlist', '0', '-movflags', '+faststart+negative_cts_offsets', outFile];
     log(`generating ${path.relative(ROOT, outFile)} (cover in the first ${COVER_FRAMES} frames)…`);
     const r = spawnSync('ffmpeg', args, { encoding: 'utf8' });
     if (r.status !== 0) die(`ffmpeg failed: ${(r.stderr || '').slice(-400)}`);
@@ -152,12 +234,13 @@ function bufferCli(args) {
   return { status: r.status, objs, stderr: (r.stderr || '').trim() };
 }
 
-function channelArgs(dir, f, ch, video, flags) {
+function channelArgs(dir, f, ch, media, flags) {
   const capFile = path.join(os.tmpdir(), `schedule-${f.slug}-${ch.key}-${process.pid}.txt`);
   fs.writeFileSync(capFile, ch.caption);
-  const args = ['post', 'create', '--channel', ch.key, '--file', video, '--text-file', capFile, '--at', ch.when, '--tz', ch.tz, '--thumb-offset', '0'];
+  const files = media.images ? ['--files', media.images.join(','), '--type', 'post'] : ['--file', media.video, '--thumb-offset', '0'];
+  const args = ['post', 'create', '--channel', ch.key, ...files, '--text-file', capFile, ...(flags.now ? ['--mode', 'now'] : ['--at', ch.when, '--tz', ch.tz])];
   if (ch.key === 'youtube') { if (ch.title) args.push('--title', ch.title); args.push('--privacy', (ch.privacy || 'public').toLowerCase()); if (ch.category) args.push('--category', ch.category.split(/\s/)[0]); }
-  if (ch.key === 'instagram' && flags.type) args.push('--type', flags.type);
+  if (ch.key === 'instagram' && flags.type && !media.images) args.push('--type', flags.type);
   if (f.ai || ch.ai || flags.ai) args.push('--ai');
   return { args, capFile };
 }
@@ -173,21 +256,27 @@ function prepare(dir, flags) {
     if (!/^approved/i.test(ch.status)) { skipped.push({ channel: key, reason: `status "${ch.status || 'empty'}": only approved sections are scheduled` }); continue; }
     if (ch.bufferId && !flags.force) { skipped.push({ channel: key, reason: `already has a Buffer post (${ch.bufferId}); use --force to create another` }); continue; }
     const problems = [];
-    if (!ch.when) problems.push('missing "- Schedule: YYYY-MM-DD HH:MM" in the section');
-    else if (!ch.tz) problems.push('no time zone: write it in the field ("YYYY-MM-DD HH:MM (Area/City)"), add "- Time zone: Area/City" to the piece record header or set BUFFER_TIMEZONE');
-    else if (!validTz(ch.tz)) problems.push(`unknown time zone: ${ch.tz}`);
+    if (!flags.now) {
+      if (!ch.when) problems.push('missing "- Schedule: YYYY-MM-DD HH:MM" in the section');
+      else if (!ch.tz) problems.push('no time zone: write it in the field ("YYYY-MM-DD HH:MM (Area/City)"), add "- Time zone: Area/City" to the piece record header or set BUFFER_TIMEZONE');
+    }
+    if (ch.tz && !validTz(ch.tz)) problems.push(`unknown time zone: ${ch.tz}`);
     if (!ch.caption.trim()) problems.push('missing caption');
     if (key === 'youtube' && !ch.title) problems.push('missing "- Title:" in the YouTube section');
     if (key === 'youtube' && !ch.category && !(process.env.BUFFER_YOUTUBE_CATEGORY || '').trim()) problems.push('missing "- Category: <YouTube category id>" in the YouTube section (or set BUFFER_YOUTUBE_CATEGORY)');
     const v = findVideo(dir, f.slug, key); const warnings = [];
-    if (!v) problems.push(`no video in export/ (expected ${f.slug}-${CHANNELS[key].suffixes[0]}.mp4)`); else if (v.warning) warnings.push(v.warning);
+    const images = v ? null : carouselSlides(dir);
+    if (!v && !images) problems.push(`no video in export/ (expected ${f.slug}-${CHANNELS[key].suffixes[0]}.mp4) and no slides in slides/ (01.png…)`);
+    else if (v?.warning) warnings.push(v.warning);
+    if (v) { const a = compressedAudioCheck(dir, v.file); if (a.problem) problems.push(a.problem); if (a.warning) warnings.push(a.warning); }
+    if (images && key !== 'instagram') problems.push('a carousel is only scheduled on Instagram');
     let cover = null; let video = v?.file;
     if (v && CHANNELS[key].coverFrame) {
       const c = findCover(dir, key);
       if (!c) warnings.push('no cover: the thumbnail will be the first frame of the video');
       else { if (c.warning) warnings.push(c.warning); cover = c.file; }
     }
-    items.push({ key, ch, video, cover, problems, warnings });
+    items.push({ key, ch, video, images, cover, problems, warnings });
   }
   return { f, items, skipped };
 }
@@ -196,25 +285,32 @@ async function cmdPlan(dir, flags, execute) {
   const { f, items, skipped } = prepare(dir, flags);
   if (!items.length) { console.log(JSON.stringify({ piece: f.title, skipped }, null, 2)); die('no channels ready to schedule', 2); }
   const blocked = items.filter(i => i.problems.length);
-  if (blocked.length) { console.log(JSON.stringify({ piece: f.title, problems: blocked.map(i => ({ channel: i.key, problems: i.problems })), skipped }, null, 2)); die(`fix ${RECORD} before continuing`, 2); }
-  const results = []; const made = new Map();
+  if (blocked.length) { console.log(JSON.stringify({ piece: f.title, problems: blocked.map(i => ({ channel: i.key, problems: i.problems })), skipped }, null, 2)); die('fix what is missing before continuing', 2); }
+  const results = []; const made = new Map(); const leadIn = new Map();
   for (const it of items) {
     let cv = null;
     if (it.cover) {
-      // Channels with the same video and the same cover share a file.
+      // Channels with the same video and the same cover share a file, and so its upload.
       const k = `${it.video}|${it.cover}`;
       const shared = items.filter(x => x.cover && `${x.video}|${x.cover}` === k).length > 1;
       cv = made.get(k) || coverVideo(dir, f.slug, shared ? 'social' : it.key, it.video, it.cover);
       made.set(k, cv); it.video = cv.file;
     }
-    const { args, capFile } = channelArgs(dir, f, it.ch, it.video, flags);
+    if (it.video) {
+      if (!leadIn.has(it.video)) leadIn.set(it.video, firstSound(it.video));
+      const s0 = leadIn.get(it.video);
+      if (s0 !== null && s0 < MIN_LEAD_IN) it.warnings.push(`the first sound comes at ${s0.toFixed(2)} s: the Instagram app can swallow the first syllable; the video should open with at least ${MIN_LEAD_IN} s of silence (back to the edit)`);
+    }
+    const { args, capFile } = channelArgs(dir, f, it.ch, { video: it.video, images: it.images }, flags);
     const mode = execute ? ['--yes'] : flags.check ? ['--check'] : [];
     const r = bufferCli([...args, ...mode]); fs.rmSync(capFile, { force: true });
     const plan = r.objs.find(o => o.plan)?.plan; const created = r.objs.find(o => o.created); const check = r.objs.find(o => o.check);
-    const res = { channel: it.key, schedule: `${it.ch.when} (${it.ch.tz})`, video: path.relative(ROOT, it.video), cover: it.cover ? path.relative(ROOT, it.cover) : null, frame0: cv ? path.relative(ROOT, cv.frame0) : null, warnings: [...it.warnings, ...(plan?.warnings || [])], plan, ...(check ? { check: check.check, server: check.server?.schedulingType } : {}), ...(r.status !== 0 ? { error: r.stderr.split('\n').pop() } : {}) };
+    const res = { channel: it.key, schedule: flags.now ? 'now' : `${it.ch.when} (${it.ch.tz})`, ...(it.images ? { slides: `${it.images.length} in ${path.relative(ROOT, path.dirname(it.images[0]))}/` } : { video: path.relative(ROOT, it.video) }), cover: it.cover ? path.relative(ROOT, it.cover) : null, frame0: cv ? path.relative(ROOT, cv.frame0) : null, warnings: [...it.warnings, ...(plan?.warnings || [])], plan, ...(check ? { check: check.check, server: check.server?.schedulingType } : {}), ...(r.status !== 0 ? { error: r.stderr.split('\n').pop() } : {}) };
     if (execute && created) {
-      const local = fmtLocal(created.dueAt, it.ch.tz);
-      writeFields(f.file, it.key, { Status: `scheduled (${local}, ${it.ch.tz}).`, Buffer: created.id });
+      const tz = it.ch.tz || displayTz();
+      const local = fmtLocal(created.dueAt || new Date().toISOString(), tz);
+      // With --now the publishing time goes into Schedule, with its zone when the record has none.
+      writeFields(f.file, it.key, { Status: `scheduled (${local}, ${tz}).`, Buffer: created.id, ...(flags.now ? { Schedule: it.ch.tz ? local : `${local} (${tz})` } : {}) });
       Object.assign(res, { scheduled: true, id: created.id, publishing: created.schedulingType });
     }
     results.push(res);
@@ -241,7 +337,13 @@ async function cmdSync(arg, flags) {
         row.link = link; row.published = date; anySent = true;
         if (flags.write) { writeFields(f.file, ch.key, { Status: `published (${date}).`, Link: link }); row.record = 'updated'; }
       }
-      if (p.status === 'error') row.error = p.error?.message;
+      if (p.status === 'error') {
+        // A post that failed stays in Buffer with that status: the record says so, with the message, so it is not
+        // taken for scheduled.
+        row.error = p.error?.message;
+        const date = fmtLocal(p.dueAt, tz).slice(0, 10);
+        if (flags.write) { writeFields(f.file, ch.key, { Status: `error in Buffer (${date}): ${(row.error || 'no detail').replace(/\s+/g, ' ').trim()} Reschedule with buffer post edit ${p.id} --at "YYYY-MM-DD HH:MM".` }); row.record = 'updated'; }
+      }
       report.push(row);
     }
     if (flags.write && report.some(r => r.record && r.piece === f.title)) {
@@ -256,12 +358,13 @@ async function cmdSync(arg, flags) {
 }
 
 const USAGE = `schedule: schedules an approved piece from social/<piece>/ in Buffer (see SKILL.md)
-  schedule plan <piece> [--channels instagram,tiktok,youtube] [--type post|story] [--check]
-  schedule run <piece> [--channels …] [--force] --yes
+  schedule plan <piece> [--channels instagram,tiktok,youtube] [--type post|story] [--check] [--now]
+  schedule run <piece> [--channels …] [--force] [--now] --yes
   schedule cover <piece> [--channel instagram|tiktok|youtube]
   schedule sync [<piece>] [--write]
 
-Environment: BUFFER_API_KEY, BLOB_READ_WRITE_TOKEN, BUFFER_TIMEZONE (when piece.md sets no zone),
+Environment: BUFFER_API_KEY; to upload media, BUFFER_R2_BUCKET and BUFFER_R2_PUBLIC_URL (with wrangler) or
+  BLOB_READ_WRITE_TOKEN (with the vercel CLI); BUFFER_TIMEZONE (when piece.md sets no zone),
   BUFFER_SECONDARY_TIMEZONE, BUFFER_QUEUE_LIMIT, BUFFER_YOUTUBE_CATEGORY (when the YouTube section has no
   "- Category:"), BUFFER_STATE_DIR, WORKSPACE_ROOT (default: current directory), BUFFER_API_URL, BUFFER_ORGANIZATION.`;
 

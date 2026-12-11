@@ -16,7 +16,7 @@ An effect generated on pure black is blended in screen mode: the black disappear
 - If the effect's origin is not at the center of the image (a jet from a corner), position it with `left/top` and `transform-origin` at that point, and rotate with `rotate` around it.
 - Adjust the mask percentages by looking at the crop at full size: no particle or flash over the eyes, the eyebrows or an accessory on the face, and no visible straight cut in the flash (a longer transition gradient softens it).
 - With the person cut out and outlined, the effect goes above the cutout; the outline does not cover it.
-- Check in the grid view (`preview.sh` of `design-reel-cover`) that the effect reads at small size and does not compete with the headline or the logo.
+- Check at small size that the effect reads and does not compete with the headline or the logo: in the grid view of `design-reel-cover` (`preview.sh`) when that skill is installed, or in a copy of the cover scaled to about 120 px wide.
 
 ## In video (HyperFrames)
 

@@ -1,24 +1,26 @@
 #!/usr/bin/env bash
-# Transcribes the audio of a video or audio file locally with mlx-whisper (Apple Silicon). Does not use any API.
+# Transcribes the audio of a video or audio file with word times, without any paid API: mlx-whisper on an Apple Silicon
+# Mac, or the command in $TRANSCRIBE_COMMAND on any system (whisper.py chooses).
 # Usage: transcribe.sh <video|audio> <output_dir> [language] [vocabulary]
 #   language:   Whisper language code (es, en...). Default: $WHISPER_LANGUAGE, or auto-detect if unset ("auto" also detects).
 #   vocabulary: proper names and terms that appear in the audio, comma-separated, so Whisper spells them correctly.
 #               They are added to $WHISPER_VOCABULARY (the workspace's standing list: the creator's name, brand terms...).
 # Output: transcript.txt (with times), transcript.srt, transcript.json and words.json (per-word times, for subtitles and cuts)
 set -euo pipefail
-if [ "$#" -lt 2 ]; then sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 1; fi
+if [ "$#" -lt 2 ]; then sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1; fi
 src="$1"; out="$2"; lang="${3:-${WHISPER_LANGUAGE:-auto}}"; vocab="${4:-}"
 base="${WHISPER_VOCABULARY:-}"
 vocab="$base${base:+${vocab:+, }}$vocab"
+here="$(cd "$(dirname "$0")" && pwd)"
+deps="$(python3 "$here/whisper.py" --uv-args)"     # the uv dependencies of the transcription backend this computer uses
 mkdir -p "$out"; out="$(cd "$out" && pwd)"
 ffmpeg -v error -y -i "$src" -vn -ac 1 -ar 16000 "$out/.audio.wav"
-uv run -q --python 3.11 --with mlx-whisper python - "$out" "$lang" "$vocab" <<'PY' 2>&1 | grep -v -E "Fetching|it/s\]|%\|"
+uv run -q --python 3.11 $deps python - "$out" "$lang" "$vocab" "$here" <<'PY' 2>&1 | grep -v -E "Fetching|it/s\]|%\|"
 import json, sys
-import mlx_whisper
-out, lang, vocab = sys.argv[1], sys.argv[2], sys.argv[3]
-r = mlx_whisper.transcribe(f"{out}/.audio.wav", path_or_hf_repo="mlx-community/whisper-large-v3-turbo",
-                           language=None if lang == "auto" else lang, condition_on_previous_text=False, word_timestamps=True,
-                           initial_prompt=f"Vocabulary: {vocab}." if vocab else None)
+out, lang, vocab, here = sys.argv[1:5]
+sys.path.insert(0, here)
+from whisper import transcribe
+r = transcribe(f"{out}/.audio.wav", language=lang, prompt=f"Vocabulary: {vocab}." if vocab else "")
 def ts(t, sep=","):
     h, m = int(t // 3600), int(t % 3600 // 60)
     return f"{h:02d}:{m:02d}:{t % 60:06.3f}".replace(".", sep)

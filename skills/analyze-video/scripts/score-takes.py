@@ -29,6 +29,10 @@ rec, tdir = sys.argv[1:3]
 sj = os.path.join(tdir, "sentences.json")
 sentences = json.load(open(sj))
 T = {(x["file"], x["take"]): x for x in json.load(open(os.path.join(tdir, "../analysis/takes.json")))}
+def take_file(row, k):
+    """File of take k of a row: the row's own, or the one "take_file" gives for that take (the takes of one sentence can
+    come from several clips)."""
+    return row.get("take_file", {}).get(str(k), row["file"])
 norm = lambda s: re.sub(r"[^\w ]", "", s.lower()).split()
 _range = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*", os.environ.get("VOICE_PITCH_RANGE") or "60-500")
 if not _range or not 40 <= float(_range[1]) < float(_range[2]) <= 2000:
@@ -78,7 +82,7 @@ for row in sentences:
     if row.get("favorite_locked"): continue
     intonation = row.get("intonation", "closed")
     takes = [tk if isinstance(tk, list) else [tk] for tk in row["takes"]]
-    ms = [measure(row["file"], ks, row["sentence"]) for ks in takes]
+    ms = [measure(take_file(row, ks[0]), ks, row["sentence"]) for ks in takes]
     ok = [i for i, m in enumerate(ms) if m]
     if not ok: continue
     M = {k: [ms[i][k] for i in ok] for k in ms[ok[0]]}

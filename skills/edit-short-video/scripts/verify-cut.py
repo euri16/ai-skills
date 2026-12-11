@@ -7,11 +7,12 @@ Exit code 1 if something fails. With voice.wav there is no image, so the frozen 
 output says so; the other three run the same. What it measures:
 - Frozen image: mean absolute difference between consecutive frames in gray at 270x480. Moving camera footage gives
   values above 1; a repeated frame gives 0, or a few ten-thousandths after another encode. Two differences in a row
-  below 0.01 (three identical frames) are a frozen image.
+  below 0.01 (three identical frames) are a frozen image. The held first frame that cut.json declares as "hold"
+  (build-cut.py --hold-start) is the one still image allowed, at the very start.
 - Click at each join: largest jump between consecutive samples in the 0.4 ms around the join divided by the median jump of
   the surrounding 20 ms. Above 2 it is heard (unless the jump is below -60 dBFS).
-- Pauses: Silero VAD (analyze-video/scripts/vad.py, the same detector that marks the attempts in takes.json) must hear no
-  speech inside any pause longer than 0.15 s. A breath or room noise is not speech and passes; the loudest 0.1 s of the
+- Pauses: Silero VAD (the same detector analyze-video uses to mark the attempts in takes.json) must hear no speech inside
+  any pause longer than 0.15 s. A breath or room noise is not speech and passes; the loudest 0.1 s of the
   pause is reported as data.
 - Length: frames and audio of the master match cut.json (audio only, for voice.wav).
 """
@@ -22,8 +23,25 @@ if len(sys.argv) != 2 or sys.argv[1] in ("-h", "--help"):
     sys.exit(0 if len(sys.argv) == 2 else 2)
 
 import numpy as np
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../analyze-video/scripts"))
-from vad import speech_prob
+
+
+_model = None
+
+
+def speech_prob(y, t):
+    """Silero speech probability (32 ms blocks of a float32 mono signal at 16 kHz) mapped to the instants t (seconds
+    from the start of y)."""
+    global _model
+    import torch
+    if _model is None:
+        from silero_vad import load_silero_vad
+        _model = load_silero_vad(onnx=True)
+    model = _model
+    model.reset_states()
+    x = torch.from_numpy(np.pad(y.astype(np.float32), (0, (-len(y)) % 512)))
+    p = np.array([float(model(x[k:k + 512], 16000)) for k in range(0, len(x), 512)])
+    return np.interp(t, (np.arange(len(p)) * 512 + 256) / 16000, p)
+
 
 project = sys.argv[1]
 if not os.path.exists(os.path.join(project, "cut.json")):
@@ -38,6 +56,7 @@ if not os.path.exists(master):
 voice_only = name == "voice.wav"
 FPS, SR, W, H = cut["fps"], 48000, 270, 480
 STILL = 0.01                         # frame difference below which two frames are the same image
+hold_frames = round(cut.get("hold", 0) * FPS)
 failures = []
 
 
@@ -72,7 +91,7 @@ if not voice_only:
             j = k
             while j < len(still) and still[j]:
                 j += 1
-            if j - k >= 2:
+            if j - k >= 2 and not (k == 0 and j - k <= hold_frames):
                 failures.append(f"frozen image {k / FPS:.2f}-{(j + 1) / FPS:.2f} s ({j - k + 1} identical frames)")
             k = j
         else:

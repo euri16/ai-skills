@@ -1,6 +1,6 @@
 ---
 name: recommend-video-hook
-description: 'Recommend the hook of a short vertical video (Reel, TikTok, Short or LinkedIn video): the first spoken line, the first frame and the on-screen text of the first 3 seconds. Covers pieces with the creator on camera and visual videos (motion graphics with voice-over or without voice, whose hook is the first frame with its headline). Starts from an idea, a brief or a script; writes 12 to 15 candidates with proven templates (a library of hook templates and the hook references the user keeps in the workspace), scores them with a rubric and returns them all ranked, with a main recommendation that has template, frame 0, on-screen text, exact line, how to say it and the point of the video that pays it off. Use whenever the user asks for a hook, an opening, a first line or "how do I start this video", wants to improve a weak opening, choose between several hooks or check whether a hook is honest or worn out; also when another script skill needs to set the hook before writing. Does not write the full script (that is write-short-video-script).'
+description: 'Recommend the hook of a short vertical video (Reel, TikTok, Short or LinkedIn video): the first spoken line, the first frame and the on-screen text of the first 3 seconds. Covers pieces with the creator on camera and visual videos (motion graphics with voice-over or without voice, whose hook is the first frame with its headline). Starts from an idea, a brief or a script; always returns 10 alternatives built with proven templates (a library of hook templates and the hook references the user keeps in the workspace), scored with a rubric and shown in a table with the template, what stops the scroll, the spoken line, frame 0 and the score, one of them marked as the recommendation with its full card (template, frame 0, on-screen text, exact line, how to say it and the point of the video that pays it off). Use whenever the user asks for a hook, an opening, a first line or "how do I start this video", wants to improve a weak opening, choose between several hooks or check whether a hook is honest or worn out; also when another script skill needs to set the hook before writing. Does not write the full script (that is write-short-video-script).'
 ---
 
 # Recommend Video Hook
@@ -17,7 +17,7 @@ Check these when the skill is invoked, before doing anything else. If a required
 
 | Item | Required | Used for | How to set it up |
 |---|---|---|---|
-| The idea, brief or script of the piece (`social/<piece>/script.md` when it exists) | Yes | Finding the payoff the hook promises | Share it in the chat, or write the script with `write-short-video-script` |
+| The idea, brief or script of the piece (`social/<piece>/script.md` when it exists) | Yes | Finding the payoff the hook promises | Share it in the chat; if the `write-short-video-script` skill is installed, the script can be written with it first |
 | `brand-guide/voice-and-humor.md` | No | Lines the creator would say on camera without playing a character | Write it following `CONVENTIONS.md` in the ai-skills repo; `examples/crumb-theory/brand-guide/voice-and-humor.md` there is a filled-in example |
 | `brand-guide/audiences.md` | No | Who the video is for (step 5 of "Understand the piece" says what to do without it) | Write it following `CONVENTIONS.md` in the ai-skills repo; `examples/crumb-theory/brand-guide/audiences.md` there is a filled-in example |
 | `editorial/<channel>.md` | No | The channel's register and rules | Write it following `CONVENTIONS.md` in the ai-skills repo; `examples/crumb-theory/editorial/` there has a filled-in channel guide (`instagram.md`) |
@@ -55,10 +55,10 @@ Ask only if the answer materially changes the hook (for example, if it is unknow
 ## Choose the hook
 
 1. **Start from the payoff.** Write in one line what the person will have at the end. The hook is the open version of that line.
-2. **List the piece's angles.** The same topic hooks from different places: the pain the person lives, what they spend or lose, what they can save or gain, what they believe and is not so, a news item or well-known figure, a surprising data point, a comparison, a test that can be done on camera. Note 4 to 6 angles before writing lines.
+2. **List the piece's angles.** The same topic hooks from different places: the pain the person lives, what they spend or lose, what they can save or gain, what they believe and is not so, a news item or well-known figure, a surprising data point, a comparison, a test that can be done on camera. Every angle attacks the central point head-on: in the hook the person hears the very thing the video explains or answers (in an explainer, the concept and the question about it, such as what it means or how it works). A side fact from the research, however surprising (who invented something, a trademark, a curiosity), circles the point instead of naming it: it goes to the body as a re-hook, unless it is itself the answer the video gives. And every angle has to break the scroll: the person stops out of curiosity, disagreement, laughter, a pain they recognize, a challenge or surprise. A correct, calm description of the topic is not a hook. Note 4 to 6 angles before writing lines, each with the lever that stops the scroll.
 3. **Visual first.** For each angle, decide what is seen in frame 0 and what on-screen text sums it up, with devices from the library (mid-action, object or result on screen, split screen, visual "wait", before and after). As a recommendation, the on-screen text of a hook has 3 to 5 words and stays under 8, so it is read in the first second; this is the length every other mention of the hook's on-screen text refers to. The headline of a visual video without voice is the hook line itself and may run to 8 words. The spoken line is written afterwards and names the same thing that is seen and read. Never a neutral face with no text or context, never a logo (nor, when there is no camera, a title card or an empty background).
-4. **Write 12 to 15 candidates** with at least 6 different templates, using the spoken formulas of `references/hook-library.md` and prioritizing the structures in `editorial/hook-references.md` when they fit. Each candidate has its template (code and name), a spoken line, a second line, frame 0 and on-screen text. Copy structures, never the content of the examples: the content comes from the payoff and the verified facts of the piece. Look for the hyper-specific, concrete detail before the general version.
-5. **Score with the rubric** in `references/hook-library.md` (eight criteria from 0 to 2). Only recommend what scores 13 or more and never one without an open unknown. If none reaches it, write more candidates from other angles rather than lowering the bar.
+4. **Write 10 candidates** with at least 6 different templates, using the spoken formulas of `references/hook-library.md` and prioritizing the structures in `editorial/hook-references.md` when they fit. Each candidate has its template (code and name), a spoken line, a second line, frame 0 and on-screen text. Copy structures, never the content of the examples: the content comes from the payoff and the verified facts of the piece. Look for the hyper-specific, concrete detail before the general version. The set is always exactly 10: a candidate discarded in the next steps is replaced with a new one from another angle.
+5. **Score with the rubric** in `references/hook-library.md` (eight criteria from 0 to 2). Only recommend what scores 13 or more and never one without an open unknown. If none reaches it, replace the weakest with candidates from other angles rather than lowering the bar.
 6. **Filter with brand judgment.** Well-known formulas are allowed ("Nobody tells you…", "Stop doing…", "I tested it so you don't have to…", "POV:"). Discard generic execution (no concrete subject, no real data, no contrast), the promise the video does not keep, unverified figures, anecdotes or experiments the creator did not live, hype with nothing to show ("this changes everything") and asking for interaction as an opener ("comment X if...").
 7. **Check fatigue.** Do not recommend a template that any of the three previous pieces used if another one scores equally high.
 8. **Silent test.** The first three seconds without audio: if it is not clear what it is about, on-screen text or an image is missing.
@@ -68,22 +68,26 @@ Ask only if the answer materially changes the hook (for example, if it is unknow
 
 ## Deliver
 
-**In the chat, all candidates and only what is needed to choose.** The user chooses among everything that was generated, not among a preselection: show the 12 to 15 candidates, sorted by score, each with its template (code and name), the spoken line (and the second line), what is seen in frame 0 in a few words and the score. Mark the recommended one and say why in one sentence. Nothing else: no reading of the piece, no delivery, no risks. If a hook depends on something that has to be verified or obtained (a screenshot, a figure), say so in half a line next to that hook. Never ask which one to choose without having shown them all in the chat first.
+**In the chat, the 10 alternatives in a table and only what is needed to choose.** The user chooses among everything that was generated, not among a preselection: show the 10 candidates in a table sorted by score, with the columns **#**, **Template** (code and name from `references/hook-templates.md`, plus the code of the spoken formula of `references/hook-library.md` when one was used, for example "A1 Question the audience already has · V4"), **What stops the scroll** (the lever in one or two words: curiosity, disagreement, laughter, recognized pain, challenge, surprise), **Spoken line** (with the second line), **Frame 0** (a few words) and **Score**. Translate the column names into the user's language. Mark the recommended one in the table and say why in one sentence below it. Nothing else: no reading of the piece, no delivery, no risks. If a hook depends on something that has to be verified or obtained (a screenshot, a figure), say so in half a line next to that hook. Never ask which one to choose without having shown them all in the chat first.
 
-**In the file, all the detail.** If the piece already has a folder, save `social/<piece>/hooks.md` with all candidates, their template and score and, for the top three, the full card:
+**In the file, all the detail.** If the piece already has a folder, save `social/<piece>/hooks.md` with the same table of the 10 alternatives and the full card of the top three (and of the chosen one, if the user picks another):
 
 ```markdown
 ## Reading of the piece
 - Payoff, format, platform and length, what is true, angles found, templates of the last three pieces, assumptions
 
+## Alternatives
+| # | Template | What stops the scroll | Spoken line | Second line | Frame 0 | On-screen text | Score |
+|---|---|---|---|---|---|---|---|
+
 ## <Hook> (N/16)
-- Template (code and name), spoken line, second line, first frame, on-screen text
+- Template (code and name, plus the formula code when one was used), what stops the scroll, spoken line, second line, first frame, on-screen text
 - Delivery, where it is paid off, proof before second 10, why this one
 
 ## Risks and verification
 ```
 
-Translate the headings into the user's language. If the piece has no folder yet, the candidates stay in the chat and no folder is created for them; `hooks.md` is saved when the folder is created, by the skill that creates it (`write-short-video-script` does it when it delivers the script).
+Translate the headings and column names into the user's language. If the piece has no folder yet, the candidates stay in the chat and no folder is created for them; `hooks.md` is saved when the folder is created, by whatever creates it (`write-short-video-script`, when it is installed, does it when it delivers the script).
 
 **Record the choice.** When the user chooses, write the hook in one line with this exact format, which other skills and the next run of this one read:
 

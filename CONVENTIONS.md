@@ -12,8 +12,8 @@ brand-guide/
   audiences.md            who the content is for
   voice-and-humor.md      how the creator sounds, humor rules, forbidden patterns
   writing-style-playbook.md   detailed writing rules (optional)
-  visual-identity.md      palette, typography, logo, graphic line, visual checklist
-  motion.md               how things move and sound: easing, durations, physical effects, sound identity, closing gesture if the brand has one
+  visual-identity.md      palette, typography, logo, graphic line, visual checklist, illustrated character of the creator if the brand has one
+  motion.md               how things move and sound: easing, durations, physical effects, sound identity (motif, system sounds, measured taste in background music), closing gesture if the brand has one
   visual-ideation.md      how to brainstorm visual directions for a piece (optional)
   assets/
     fonts/fonts.css       stylesheet that loads the brand fonts: @font-face rules for local files or an @import of a web font service
@@ -22,7 +22,7 @@ editorial/
   pillars.md              content pillars
   <channel>.md            one guide per channel (instagram.md, linkedin.md, ...)
   hook-references.md      hooks from creators the user likes, analyzed (recommend-video-hook)
-  series/<series>/series.md   plan of a recurring series (intro, visual kit)
+  series/<series>/series.md   plan of a recurring series (intro, cover composition)
 operations/
   research-policy.md      what must be verified and how
   review-and-approval.md  what needs the user's approval before going out
@@ -58,20 +58,22 @@ social/YYYY-MM-DD-slug/
     recording/            the creator's camera takes or voice-over recording, never modified
     broll/                support clips, screenshots and photos
   edit/
-    analysis/<video>/     transcripts, words.json, contact sheets (analyze-video)
-    analysis/takes.json   every take of a sentence-by-sentence recording, transcribed (analyze-video)
-    takes/                sentence-by-sentence takes: sentences.json, choose-takes.html
-    candidates/           sounds.json, choose-sounds.html, labels.json, sfx/, music/ (find-video-audio)
-    cuts.json             the cut list of a single-take recording (edit-short-video)
+    analysis/<video>/     transcripts, words.json (a list of {word, start, end}), contact sheets (analyze-video)
+    analysis/takes.json   every take of a sentence-by-sentence recording, transcribed, with its language (analyze-video)
+    takes/                sentence-by-sentence takes: sentences.json (a take from another clip names it in take_file), choose-takes.html
+    candidates/           sounds.json, choose-sounds.html, labels.json, sfx/, music/, each file with its .license.json receipt (find-video-audio)
+    cuts.json             the cut list of a single-take recording; a segment may name its own file (edit-short-video)
     proposal.md           the edit proposal the user approves (edit-short-video)
     space.json            the space map input
+    compressed-audio.json the approved listening of the export as the platforms compress it: export, sha1, generated, files, moments, listened (edit-short-video; schedule-social-piece reads it)
     project/              the HyperFrames project: clip.mp4 or voice.wav, cut.json and assets/ (sfx/, music/)
-    tests/                test renders and frame reviews
+    tests/                test renders, frame reviews and compressed-audio/
+  slides/                 approved carousel slides 01.png, 02.png… (schedule-social-piece converts them to export/01.jpg…)
   cover-src/              cover sources: frames/, generated/ (design-reel-cover)
-  export/<slug>-<channel>.mp4
+  export/<slug>-<channel>.mp4   the deliverables; for a carousel, 01.jpg…
 ```
 
-`piece.md` has a header (`- Status:`, `- Time zone: <IANA zone>`, `- Source:` linking `script.md`, `- Hook: <code> <template name>: "<line>"`) and one section per channel, plus `## Edit`, `## Audio` and `## Cover` sections that the edit, sound and cover skills fill. Scripts read and write these fields, so their names are fixed: `- Status:` (`draft`, `approved`, `scheduled (YYYY-MM-DD HH:MM, <zone>).`, `published (YYYY-MM-DD).`), `- Schedule: YYYY-MM-DD HH:MM`, `Caption:` followed by the text in a code block, `- Title:`, `- Privacy:` and `- Category: <id>` (YouTube), `- AI: yes` when the content is AI-generated (in the header for every channel, or in one channel's section), `- Link:` and `- Buffer:`. `schedule-social-piece` documents each one.
+`piece.md` has a header (`- Status:`, `- Time zone: <IANA zone>`, `- Source:` linking `script.md`, `- Hook: <code> <template name>: "<line>"`) and one section per channel, plus `## Edit`, `## Audio` and `## Cover` sections that the edit, sound and cover skills fill. Scripts read and write these fields, so their names are fixed: `- Status:` (`draft`, `approved`, `scheduled (YYYY-MM-DD HH:MM, <zone>).`, `published (YYYY-MM-DD).`, `error in Buffer (YYYY-MM-DD): <message>`), `- Schedule: YYYY-MM-DD HH:MM` (publishing right away writes the real time here), `Caption:` followed by the text in a code block, `- Title:`, `- Privacy:` and `- Category: <id>` (YouTube), `- AI: yes` when the content is AI-generated (in the header for every channel, or in one channel's section), `- Link:` and `- Buffer:`. `schedule-social-piece` documents each one.
 
 The date is the day the piece starts. The slug describes the piece, not the channel. Camera originals in `source/` are never modified: every render starts from them.
 

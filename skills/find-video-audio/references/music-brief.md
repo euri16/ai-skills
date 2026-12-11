@@ -1,4 +1,4 @@
-# Sound brief, verification and loop points
+# Sound brief, music taste, beds and local generation
 
 ## Brief template
 
@@ -13,7 +13,7 @@ Format: <educational | demo | opinion | progress log | sketch | another format o
 
 | Time | Movement | Type (catalog) | Character | Level under the voice | Candidate | Source and license |
 |---|---|---|---|---|---|---|
-| 0.9 | cut to close-up | dry cut hit | 200 ms, low, no tail | 8 dB | sfx/hits-and-impacts/<file> | pool (Freesound CC0, id ...) |
+| 0.9 | cut to close-up | dry cut hit | 200 ms, low, no tail | 8 dB | sfx/hits-and-impacts/<file> | pool (<source>, <page>, <license>) |
 | 2.6 | emphasis zoom on "five hundred" | emphasis hit | 400 ms, with body | 6 dB | sfx/hits-and-impacts/<file> | pool |
 | 12.0 | the screenshot comes in | entrance whoosh | 400 ms | 8 dB | sfx/whoosh-and-transitions/<file> | pool |
 
@@ -26,15 +26,35 @@ Format: <educational | demo | opinion | progress log | sketch | another format o
 - Candidates: <file, source, license, attribution>
 
 ### Pending
-- <manual downloads the user has to do, sounds no source had>
+- <manual downloads the user has to do, sounds no source had, music to generate>
 ```
+
+## The brand's taste in background music
+
+The music a brand uses as background has a profile that can be measured, and inside the range that "Music by format" in `sound-catalog.md` sets for each format, that profile decides between candidates and shapes the prompt of a generated song. It lives in the "Sound identity" section of `brand-guide/motion.md`.
+
+When that section has no music profile and the workspace already used background music in published pieces (`media/audio/log.md`), offer to measure those tracks:
+
+```bash
+uv run -q --with librosa --with soundfile python -I scripts/music-profile.py <output.json> <track> [<track> ...]
+```
+
+Per track it gives tempo and beat steadiness, key, integrated loudness and loudness range, brightness, the share of energy below 150 Hz and above 4 kHz, the percussive share, attacks per second, the seconds until the body starts, the ending tail and the level of each fifth of the track against the body. The JSON is a working file; what stays is the profile, written as ranges across the tracks, with the tracks measured and the date:
+
+- Tempo range, meter and how steady the beat is (tempo can come out at double or half the felt one).
+- Intro (how soon the groove starts), energy curve (flat, or with builds and drops; loudness range in LU) and ending tail.
+- Sound: where the energy sits (low end, brightness, how much above 4 kHz), translated into instrumentation words (warm and bass-led, no bright hi-hats or cymbals, and so on).
+- Texture: attacks per second and percussive share, which separate busy textures of small notes from pads alone.
+- Mode, vocals or not, and the families of tracks the profile holds with the kind of piece each one goes with.
+
+They are measurements, not listening: the user confirms the profile by ear before it is written, and it is measured again when new tracks get used. A candidate or a generated song is compared against it with the same script.
 
 ## How to describe music to search for it or generate it
 
 - Mood in two words and a functional reference ("explanation background, not the lead"), not an artist.
-- BPM by format (table in `sound-catalog.md`); for generation, ask for a specific value.
+- BPM by format (table in `sound-catalog.md`) and by the brand's taste; for generation, ask for a specific value.
 - Instrumentation by exclusion: "no heavy drums, no vocals, no brass".
-- Structure: a short intro that lets the voice come in within 1 s, a stable body, a lift point if there is a turn, and an ending that allows a dry cut or a 400 ms fade.
+- Structure: the groove from the first second, so the voice comes in within 1 s, a stable body and an ending that allows a dry cut or a 400 ms fade. A lift where the piece turns is made with the levels of the bed ("Levels by time"), not asked of the track.
 - Duration: the video's plus 2 s of margin.
 
 ## Verification with ffmpeg
@@ -46,29 +66,44 @@ Typical preparation:
 ```bash
 # SFX: trim leading and trailing silence and normalize the sample peak to -3 dBFS (prepare-sfx.sh measures the peak with volumedetect; alimiter does not work because it renormalizes the level by default)
 scripts/prepare-sfx.sh in.mp3 out.wav
-# Music: starting level -34 LUFS (20 dB under a voice at -14) for the mix in HyperFrames
+# Music: starting level -34 LUFS (20 dB under a voice at -14) for the mix
 ffmpeg -y -i in.mp3 -af "loudnorm=I=-34:TP=-6:LRA=11" -ar 48000 -b:a 256k out.mp3
 # Multi-hit sound: the instant of each hit, written to out.hits.json
 scripts/hit-times.sh out.wav
 ```
 
-## Loop points
+## Music bed longer than its track
 
-The agent cannot hear where a phrase starts, so the loop is planned with levels and confirmed by the user's ear. Print the track's level second by second:
-
-```bash
-ffmpeg -hide_banner -nostats -i track.mp3 -af "aresample=48000,asetnsamples=n=48000,astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.RMS_level:file=-" -f null - 2>/dev/null \
-  | awk -F'[:=]' '/pts_time/{t=$NF} /RMS_level/{printf "%5.0f s  %s dB\n", t, $NF}'
-```
-
-- **End of the musical part:** the last second before the level starts falling toward silence. Many tracks end with a fade of several seconds; the loop leaves before it.
-- **Return point:** the first second after the intro at which the level reaches the level of the body. For a finer value, run the command again on that stretch with `asetnsamples=n=4800` (tenths of a second).
-
-Those two times go into the "Music bed" recipe of `edit-short-video/references/hyperframes-recipes.md`, which chains the stretches with a 0.5 s crossfade. Put the built bed among the music candidates so the user hears the join on the choice page; if it sounds cut, move the return point and build it again.
-
-For a loop file that repeats without a click (an ambience or a short pattern, not a track with phrases), crossfade the end into the start: the result is shorter by the length of the crossfade, starts where the crossfade ends and finishes where it begins.
+The whole file is never repeated: most tracks have an intro and an ending (often a fade to silence of several seconds), and repeating them leaves a gap and an intro in the middle of the video. `scripts/music-loop.py` loops only the body, on whole bars:
 
 ```bash
-D=1   # crossfade length in seconds
-ffmpeg -y -i in.wav -filter_complex "[0]asplit[a][b];[a]atrim=start=$D,asetpts=PTS-STARTPTS[body];[b]atrim=end=$D,asetpts=PTS-STARTPTS[head];[body][head]acrossfade=d=$D:c1=tri:c2=tri" loop.wav
+uv run -q --with librosa --with soundfile python -I scripts/music-loop.py <track> --bpm <N> --length <seconds> --out social/<piece>/edit/candidates/music/<name>-bed.wav [--fade 3]
 ```
+
+- `--bpm` is the track's tempo (from its page, the generation command or `music-profile.py`); the script tracks the beat near it and folds half or double tempo. `--length` is the video's duration plus 2 s. `--fade` is the final fade (0.4 s by default; about 3 s if the piece itself loops).
+- It keeps the longest stretch of whole bars inside the body (4-bar phrases first, then 2) whose join holds, joins it with a 0.3 s constant-gain crossfade, keeps the peak under -1 dBFS and writes a 48 kHz WAV. The track itself is never written over.
+- Its JSON report gives the loop points, the bars, the repeats and the join measurements. `join_ok` false means no stretch held: the bed is discarded and another track is chosen. Every bed goes on the choice page so the user hears the join.
+
+### Levels by time
+
+The bed enters the mix at a fixed volume, with its levels by time already applied: louder in the gaps without voice, about 20 dB under the voice while it talks. With `edit-short-video` installed, its "Music bed" recipe does this inside the composition. Otherwise, one ffmpeg volume expression on the bed, in seconds from when the music enters (here 28 % until `<t1>`, 18 % until `<t2>` and 5 % under the voice from then on):
+
+```bash
+ffmpeg -y -i bed.wav -af "volume='if(lt(t,<t1>),0.28,if(lt(t,<t2>),0.18,0.05))':eval=frame,aresample=48000" -ac 2 bed-levels.wav
+```
+
+## Local generation
+
+Only when no source has a fitting track and `MUSIC_GEN_COMMAND` is set. The variable holds a command, a script the user writes around the music model they run (on this machine or on a machine with a GPU), that takes these flags and writes a WAV:
+
+```bash
+"$MUSIC_GEN_COMMAND" --prompt "<English tags>" --instrumental --seconds 30 --bpm 96 --key "C major" --seed 7 \
+  --out social/<piece>/edit/candidates/music/<name>-seed7.wav
+```
+
+If the command also writes a JSON next to the WAV with the prompt, the seed and the model, keep it; if not, record them in the inventory row. The same seed repeats a song and another seed gives a variant. Generate a short song (around 30 s) and loop it into the bed with `music-loop.py`: the memory a model like ACE-Step 1.5 needs grows with the length of the song, and a loop of one song on whole bars sounds continuous.
+
+- **Prompt:** the brand's taste in English tags: the family of the track, the instrument that carries the texture, the mood and what the music is for, and always the loop tags `steady groove from the first beat, constant energy, no build-up, no breakdown, no fade out, seamless loop`. With ACE-Step 1.5, a 30 s song without them closes with a fade of 6 to 10 s, and with them the tail stays between 1.5 and 3 s.
+- **BPM:** one that makes the song a whole number of bars (seconds × BPM / 240 in 4/4): at 30 s, a multiple of 8 such as 88, 96, 104 or 112. A model does not always keep the tempo it is asked for (ACE-Step 1.5 can come out a third faster), and `music-loop.py` reports the one it measures.
+- **Before use:** the bed goes through `audio-check.sh`, the choice page and the user's ear like any candidate. Because the training data of these models is not disclosed, listen for a resemblance to a known song before publishing. What the model's license and the law say about a generated song is in "Local generation" of `sources-and-licenses.md`.
+- **Register:** an inventory row with origin "generated locally (<model>)", the prompt, the seed and the date; an optional line in the caption ("Labeling generated audio" in `sources-and-licenses.md`).
