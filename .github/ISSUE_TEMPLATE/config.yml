@@ -1,5 +1,5 @@
 blank_issues_enabled: true
 contact_links:
   - name: How to install and update
-    url: https://github.com/euri16/ai-skills#install
+    url: https://github.com/euryperez-io/ai-skills#install
     about: Installing with Claude Code, Codex or npx skills, and turning on updates.

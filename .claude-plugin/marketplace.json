@@ -3,8 +3,8 @@
   "name": "euryperez-io",
   "description": "A video editing assistant for Claude Code and Codex: short vertical videos from research and script to the edited MP4, its cover, its caption and its schedule.",
   "owner": {
-    "name": "euri16",
-    "url": "https://github.com/euri16"
+    "name": "euryperez-io",
+    "url": "https://github.com/euryperez-io"
   },
   "plugins": [
     {
@@ -12,7 +12,7 @@
       "source": "./plugins/video-assistant",
       "description": "Short vertical videos with an agent, from research and script to the edited MP4, its cover, its caption and its schedule in Buffer. Local transcription, takes, sound, HyperFrames edits and quality checks, with every decision of taste approved by you.",
       "category": "creativity",
-      "homepage": "https://github.com/euri16/ai-skills/tree/main/plugins/video-assistant",
+      "homepage": "https://github.com/euryperez-io/ai-skills/tree/main/plugins/video-assistant",
       "license": "Apache-2.0"
     }
   ]
