@@ -5,7 +5,7 @@ Thanks for helping. Issues and pull requests are welcome: a bug in a skill, a to
 ## How the repository is laid out
 
 ```
-.claude-plugin/marketplace.json     catalog for Claude Code (marketplace "euri16")
+.claude-plugin/marketplace.json     catalog for Claude Code (marketplace "euryperez-io")
 .agents/plugins/marketplace.json    catalog for Codex, same plugin
 plugins/video-assistant/
   .claude-plugin/plugin.json        name, version and metadata for Claude Code
@@ -17,7 +17,7 @@ skills/<skill>/                     the orchestrator pattern's skills, outside a
 docs/                               the orchestrator pattern's guide, in English and Spanish
 ```
 
-The marketplace is named `euri16` and its plugin `video-assistant`. Users install it as `video-assistant@euri16`, and Claude Code shows its skills as `/video-assistant:<skill>`, so these names do not change; a rename needs a `renames` entry in `.claude-plugin/marketplace.json`.
+The marketplace is named `euryperez-io` and its plugin `video-assistant`. Users install it as `video-assistant@euryperez-io`, and Claude Code shows its skills as `/video-assistant:<skill>`, so these names do not change; a rename needs a `renames` entry in `.claude-plugin/marketplace.json`.
 
 The orchestrator pattern's skills are not in the marketplace: users copy them or install them with `npx skills`, so they have no version or changelog. Keep each one a self-contained folder.
 
@@ -56,13 +56,13 @@ Then install your copy the way users do and try the skills you changed on a real
 
 ```
 claude plugin marketplace add ./
-claude plugin install video-assistant@euri16
+claude plugin install video-assistant@euryperez-io
 
 codex plugin marketplace add ./
-codex plugin add video-assistant@euri16
+codex plugin add video-assistant@euryperez-io
 ```
 
-A marketplace added from a local folder loads its files in place, so edits show up after `/reload-plugins` or a new session. Remove it afterwards with `claude plugin marketplace remove euri16` and `codex plugin marketplace remove euri16`.
+A marketplace added from a local folder loads its files in place, so edits show up after `/reload-plugins` or a new session. Remove it afterwards with `claude plugin marketplace remove euryperez-io` and `codex plugin marketplace remove euryperez-io`.
 
 ## Pull requests
 

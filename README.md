@@ -4,7 +4,7 @@ Reusable [Agent Skills](https://agentskills.io) for building with AI beyond code
 
 There are two sets:
 
-- **[Video editing assistant](plugins/video-assistant):** turns an agent into an assistant for short vertical videos (Reels, TikTok, Shorts, LinkedIn), from research and script to the edited MP4, its cover, its caption and its schedule. It is published as the `video-assistant` plugin of the `euri16` marketplace for Claude Code and Codex; its README lists its 12 skills, what they need and the outside accounts they use.
+- **[Video editing assistant](plugins/video-assistant):** turns an agent into an assistant for short vertical videos (Reels, TikTok, Shorts, LinkedIn), from research and script to the edited MP4, its cover, its caption and its schedule. It is published as the `video-assistant` plugin of the `euryperez-io` marketplace for Claude Code and Codex; its README lists its 12 skills, what they need and the outside accounts they use.
 - **[Orchestrator pattern](#orchestrator-pattern):** keeps a project's knowledge on disk so every new session starts knowing how the work is done, and keeps those documents true with two rules. Its five skills are plain skill folders in [`skills/`](skills), not a plugin.
 
 ## Install the video assistant
@@ -15,17 +15,17 @@ In a Claude Code session:
 
 ```
 /plugin marketplace add euri16/ai-skills
-/plugin install video-assistant@euri16
+/plugin install video-assistant@euryperez-io
 ```
 
-Or from the shell, with `claude plugin marketplace add euri16/ai-skills` and `claude plugin install video-assistant@euri16`. Run `/reload-plugins` or start a new session, then `/video-assistant:check-setup` to see what your computer still needs.
+Or from the shell, with `claude plugin marketplace add euri16/ai-skills` and `claude plugin install video-assistant@euryperez-io`. Run `/reload-plugins` or start a new session, then `/video-assistant:check-setup` to see what your computer still needs.
 
-**Updates.** Claude Code leaves auto-update off for marketplaces outside Anthropic's. Turn it on once in `/plugin`: **Marketplaces**, select `euri16`, **Enable auto-update**. Or add the marketplace to `~/.claude/settings.json` with `autoUpdate`:
+**Updates.** Claude Code leaves auto-update off for marketplaces outside Anthropic's. Turn it on once in `/plugin`: **Marketplaces**, select `euryperez-io`, **Enable auto-update**. Or add the marketplace to `~/.claude/settings.json` with `autoUpdate`:
 
 ```json
 {
   "extraKnownMarketplaces": {
-    "euri16": {
+    "euryperez-io": {
       "source": { "source": "github", "repo": "euri16/ai-skills" },
       "autoUpdate": true
     }
@@ -36,22 +36,22 @@ Or from the shell, with `claude plugin marketplace add euri16/ai-skills` and `cl
 With it on, Claude Code checks for new versions in the background after a session starts. Without it, update by hand:
 
 ```
-claude plugin marketplace update euri16
-claude plugin update video-assistant@euri16
+claude plugin marketplace update euryperez-io
+claude plugin update video-assistant@euryperez-io
 ```
 
 ### Codex
 
 ```
 codex plugin marketplace add euri16/ai-skills
-codex plugin add video-assistant@euri16
+codex plugin add video-assistant@euryperez-io
 ```
 
 Then ask Codex to use `$check-setup`. To update, refresh the marketplace and add the plugin again, which installs its new version:
 
 ```
-codex plugin marketplace upgrade euri16
-codex plugin add video-assistant@euri16
+codex plugin marketplace upgrade euryperez-io
+codex plugin add video-assistant@euryperez-io
 ```
 
 ### Any agent, with `npx skills`

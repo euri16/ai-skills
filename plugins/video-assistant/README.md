@@ -4,7 +4,7 @@ Turns an agent into an assistant for short vertical videos (Reels, TikTok, Short
 
 The agent can't watch a video or hear a sound. These skills give it eyes and ears with local tools (a transcript with word timings, contact sheets of frames, measured audio levels), let scripts do the heavy lifting, and stop at every decision that needs taste so a human approves it.
 
-Install it from the [`euri16` marketplace](../../README.md#install), then run the `check-setup` skill to see what your computer still needs.
+Install it from the [`euryperez-io` marketplace](../../README.md#install), then run the `check-setup` skill to see what your computer still needs.
 
 | Stage | Skill | What it does |
 |---|---|---|

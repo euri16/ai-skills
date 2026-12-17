@@ -21,8 +21,8 @@ body:
     attributes:
       label: How it is installed
       options:
-        - Claude Code plugin (euri16 marketplace)
-        - Codex plugin (euri16 marketplace)
+        - Claude Code plugin (euryperez-io marketplace)
+        - Codex plugin (euryperez-io marketplace)
         - npx skills add
         - Copied by hand
     validations:

@@ -6,7 +6,7 @@ All notable changes to the video-assistant plugin. The format follows [Keep a Ch
 
 ### Added
 
-- First release as a plugin for Claude Code and Codex, from the `euri16` marketplace: the eleven video skills, `CONVENTIONS.md` and the Crumb Theory example brand.
+- First release as a plugin for Claude Code and Codex, from the `euryperez-io` marketplace: the eleven video skills, `CONVENTIONS.md` and the Crumb Theory example brand.
 - `check-setup` skill: checks ffmpeg and its encoders, Python packages, uv, Chrome, Node.js, HyperFrames, the Codex CLI and the keys in environment variables, and reports per skill what is ready.
 
 ### Changed
