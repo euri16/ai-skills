@@ -1,0 +1,4 @@
+interface:
+  display_name: "Check Setup"
+  short_description: "Check the tools and keys the video skills need"
+  default_prompt: "Use $check-setup to tell me what I still need to install to use the video skills."

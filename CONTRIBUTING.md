@@ -1,0 +1,71 @@
+# Contributing
+
+Thanks for helping. Issues and pull requests are welcome: a bug in a skill, a tool that changed, a better rule, a new skill. Open an issue first for a new skill or a large change, so we agree on its scope before you write it.
+
+## How the repository is laid out
+
+```
+.claude-plugin/marketplace.json     catalog for Claude Code (marketplace "euryperez-io")
+.agents/plugins/marketplace.json    catalog for Codex, same plugin
+plugins/video-assistant/
+  .claude-plugin/plugin.json        name, version and metadata for Claude Code
+  .codex-plugin/plugin.json         the same for Codex, plus its interface fields
+  skills/<skill>/SKILL.md           one folder per skill, with its scripts/, references/, assets/ and agents/openai.yaml
+  CONVENTIONS.md, examples/         the workspace layout and the Crumb Theory example brand
+  README.md, CHANGELOG.md, LICENSE
+skills/<skill>/                     the orchestrator pattern's skills, outside any plugin
+docs/                               the orchestrator pattern's guide, in English and Spanish
+```
+
+The marketplace is named `euryperez-io` and its plugin `video-assistant`. Users install it as `video-assistant@euryperez-io`, and Claude Code shows its skills as `/video-assistant:<skill>`, so these names do not change; a rename needs a `renames` entry in `.claude-plugin/marketplace.json`.
+
+The orchestrator pattern's skills are not in the marketplace: users copy them or install them with `npx skills`, so they have no version or changelog. Keep each one a self-contained folder.
+
+## Writing a skill
+
+- **Where it goes.** A video skill goes in `plugins/video-assistant/skills/`, an orchestrator skill in `skills/`. Skills that call each other's scripts by sibling path (`../buffer-api/scripts/...`) stay in the same set, so an install always brings them together.
+- **Paths.** Write paths relative to the skill's own folder (`scripts/`, `references/`, `assets/`). A skill reaches a file at the root of its plugin as two folders above its own, and names the GitHub copy for the case where it was installed alone, as the video skills do with `CONVENTIONS.md`.
+- **Keep the user's data out of the skill's folder.** An installed plugin lives in the agent's cache and is replaced on every update. State, downloads and the user's references go in the user's workspace, a cache folder of the user's or a folder an environment variable names. The one file a skill rewrites in place, `edit-short-video/assets/hyperframes-verified.txt`, goes back on update to the HyperFrames version that release was tested with.
+- **Prerequisites first.** A skill that needs files, tools or keys starts its `SKILL.md` with a "Prerequisites" table of them and how to set each one up; it checks them before doing anything else and reads environment variables without printing them. A tool the video skills need also goes in `check-setup`'s script and in the plugin's README.
+- **Keys and accounts.** Keys come from environment variables, never from files in the workspace or the repository. A skill that needs an outside account says so in its prerequisites and in the plugin's README under "Outside accounts".
+- **The human approves.** A skill proposes and waits for approval before it renders, publishes, schedules or writes the user's documents.
+- **Language.** Skills, docs, commits and pull requests are in English; the skills answer the user in their language.
+- **Codex.** Add `agents/openai.yaml` with the display name, a short description and a default prompt, like the other skills.
+
+## Versions and the changelog
+
+The plugin has its own [semantic version](https://semver.org), written in its two `plugin.json` files and nowhere else (the marketplace entries carry none). Claude Code and Codex install a new copy only when that version changes, so every pull request that changes the plugin raises its version and adds an entry at the top of its `CHANGELOG.md`, in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format:
+
+- **Patch** (1.0.0 → 1.0.1): a fix or a clearer instruction that changes nothing the user has to do.
+- **Minor** (1.0.0 → 1.1.0): a new skill, a new option or a new optional tool.
+- **Major** (1.0.0 → 2.0.0): something a user's workspace or setup must change for, such as a moved or renamed workspace file, a `piece.md` field, a required tool or variable, or a removed or renamed skill.
+
+The CI checks the version and the changelog entry.
+
+## Checking and trying a change
+
+Run the same checks as the CI from the repository's root:
+
+```
+claude plugin validate --strict .
+claude plugin validate --strict plugins/video-assistant
+python3 .github/scripts/check-plugins.py origin/main
+```
+
+Then install your copy the way users do and try the skills you changed on a real case:
+
+```
+claude plugin marketplace add ./
+claude plugin install video-assistant@euryperez-io
+
+codex plugin marketplace add ./
+codex plugin add video-assistant@euryperez-io
+```
+
+A marketplace added from a local folder loads its files in place, so edits show up after `/reload-plugins` or a new session. Remove it afterwards with `claude plugin marketplace remove euryperez-io` and `codex plugin marketplace remove euryperez-io`.
+
+## Pull requests
+
+Fill in the template: one paragraph on what changes and why, and the checklist. Keep a pull request to one change, write commit messages that say what changed, and add no anecdotes or credits to the instruction files: they hold the rules in force and the reason to apply them.
+
+By contributing you agree that your contribution is licensed under the [Apache License 2.0](LICENSE).
