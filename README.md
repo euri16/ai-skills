@@ -14,11 +14,11 @@ There are two sets:
 In a Claude Code session:
 
 ```
-/plugin marketplace add euri16/ai-skills
+/plugin marketplace add euryperez-io/ai-skills
 /plugin install video-assistant@euryperez-io
 ```
 
-Or from the shell, with `claude plugin marketplace add euri16/ai-skills` and `claude plugin install video-assistant@euryperez-io`. Run `/reload-plugins` or start a new session, then `/video-assistant:check-setup` to see what your computer still needs.
+Or from the shell, with `claude plugin marketplace add euryperez-io/ai-skills` and `claude plugin install video-assistant@euryperez-io`. Run `/reload-plugins` or start a new session, then `/video-assistant:check-setup` to see what your computer still needs.
 
 **Updates.** Claude Code leaves auto-update off for marketplaces outside Anthropic's. Turn it on once in `/plugin`: **Marketplaces**, select `euryperez-io`, **Enable auto-update**. Or add the marketplace to `~/.claude/settings.json` with `autoUpdate`:
 
@@ -26,7 +26,7 @@ Or from the shell, with `claude plugin marketplace add euri16/ai-skills` and `cl
 {
   "extraKnownMarketplaces": {
     "euryperez-io": {
-      "source": { "source": "github", "repo": "euri16/ai-skills" },
+      "source": { "source": "github", "repo": "euryperez-io/ai-skills" },
       "autoUpdate": true
     }
   }
@@ -43,7 +43,7 @@ claude plugin update video-assistant@euryperez-io
 ### Codex
 
 ```
-codex plugin marketplace add euri16/ai-skills
+codex plugin marketplace add euryperez-io/ai-skills
 codex plugin add video-assistant@euryperez-io
 ```
 
@@ -59,7 +59,7 @@ codex plugin add video-assistant@euryperez-io
 The [skills CLI](https://github.com/vercel-labs/skills) copies skills into your agent's skills folder (Claude Code, Codex, Cursor and others):
 
 ```
-npx skills add euri16/ai-skills
+npx skills add euryperez-io/ai-skills
 ```
 
 It lists the video skills and the orchestrator skills and asks which to install and for which agents; `--skill <name>` and `--agent <agent>` choose without asking, and `npx skills update` updates them later. Install all the video skills together, side by side in the same folder: they call each other's scripts by sibling path, and `schedule-social-piece` does not work without `buffer-api`. Installed this way the skills have no plugin folder around them, so they read `CONVENTIONS.md` and the example brand on GitHub; copy [`CONVENTIONS.md`](plugins/video-assistant/CONVENTIONS.md) into your workspace if you prefer a local copy.
@@ -80,7 +80,7 @@ An agent forgets everything between sessions. This set puts the project's proces
 | [`promote-rule-to-script`](skills/promote-rule-to-script) | Finds exact, repeated rules and proposes a script or a hook for each |
 | [`review-stale-docs`](skills/review-stale-docs) | Compares documents and skills with the code, applies "the code wins" and proposes fixes and retirements |
 
-Copy the folders you want from `skills/` into your agent's skills folder (for example `.claude/skills/` or `.agents/skills/` in your workspace), or install them with `npx skills add euri16/ai-skills --skill create-agents-map` and the names of the others. They need nothing but Markdown files, and Python 3.7 or later for `review-stale-docs`' mechanical check (`check-docs.py`, standard library only); no outside accounts.
+Copy the folders you want from `skills/` into your agent's skills folder (for example `.claude/skills/` or `.agents/skills/` in your workspace), or install them with `npx skills add euryperez-io/ai-skills --skill create-agents-map` and the names of the others. They need nothing but Markdown files, and Python 3.7 or later for `review-stale-docs`' mechanical check (`check-docs.py`, standard library only); no outside accounts.
 
 ## How the repository is organized
 
