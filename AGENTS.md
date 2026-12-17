@@ -6,3 +6,10 @@
 ## Instruction files hold current rules only
 
 `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, skills, agents and the docs they point to contain only the rules in force and the reason that helps apply them. No anecdotes, quotes, ticket or PR numbers, incident stories, or when and by whom a rule was set. When something is learned, rewrite the rule in its own section and replace what it makes obsolete; never append the story. Dates that are data, such as when an external fact was last checked, stay.
+
+## Plugins and releases
+
+- The repository is the `euri16` marketplace for Claude Code (`.claude-plugin/marketplace.json`) and Codex (`.agents/plugins/marketplace.json`); each plugin lives in `plugins/<name>/`. `CONTRIBUTING.md` holds the layout and the rules for writing a skill.
+- Every change to a plugin raises its version in both of its `plugin.json` files and adds the entry to its `CHANGELOG.md`: installed copies update only when the version changes. Never put a version in the marketplace entries.
+- Skills that call each other's scripts stay in the same plugin.
+- Before a commit, run `claude plugin validate --strict` on the root and on each plugin, and `python3 .github/scripts/check-plugins.py origin/main`.

@@ -1,0 +1,26 @@
+name: Idea or improvement
+description: A new skill, or a change to how an existing one works
+labels: [enhancement]
+body:
+  - type: dropdown
+    id: plugin
+    attributes:
+      label: Plugin
+      options:
+        - video-assistant
+        - orchestrator-pattern
+        - A new plugin
+    validations:
+      required: true
+  - type: textarea
+    id: task
+    attributes:
+      label: The task
+      description: What you do today, step by step, and where the agent falls short.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you propose
+      description: The skill or the change, and how you would know it works.
