@@ -1,0 +1,38 @@
+{
+  "name": "orchestrator-pattern",
+  "version": "1.0.0",
+  "description": "Keep a project's knowledge on disk so every new agent session starts knowing how the work is done: a root map, a README per folder, skills and state files, kept true by turning corrections into approved changes and exact rules into scripts.",
+  "author": {
+    "name": "euri16",
+    "url": "https://github.com/euri16"
+  },
+  "homepage": "https://github.com/euri16/ai-skills/tree/main/plugins/orchestrator-pattern",
+  "repository": "https://github.com/euri16/ai-skills",
+  "license": "Apache-2.0",
+  "keywords": [
+    "agents-md",
+    "documentation",
+    "skills",
+    "knowledge",
+    "workflow"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Orchestrator Pattern",
+    "shortDescription": "Keep a project's knowledge on disk for agents",
+    "longDescription": "Keep a project's knowledge on disk so every new agent session starts knowing how the work is done: a root map, a README per folder, skills and state files, kept true by turning corrections into approved changes and exact rules into scripts. Five skills: write the root AGENTS.md, capture a correction as a lasting rule, turn a repeated task into a skill, move exact rules to scripts and review stale documents against the code.",
+    "category": "Productivity",
+    "defaultPrompt": [
+      "Create an AGENTS.md for this project.",
+      "Save what I just corrected as a rule in the right document.",
+      "Review the docs and skills of this repo against the code."
+    ],
+    "developerName": "euri16",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/euri16/ai-skills/tree/main/plugins/orchestrator-pattern"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "name": "euri16",
+  "interface": {
+    "displayName": "euri16"
+  },
+  "plugins": [
+    {
+      "name": "video-assistant",
+      "source": {
+        "source": "local",
+        "path": "./plugins/video-assistant"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Creativity"
+    },
+    {
+      "name": "orchestrator-pattern",
+      "source": {
+        "source": "local",
+        "path": "./plugins/orchestrator-pattern"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

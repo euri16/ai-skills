@@ -1,0 +1,27 @@
+{
+  "$schema": "https://code.claude.com/schemas/marketplace.json",
+  "name": "euri16",
+  "description": "Agent skills for building with AI beyond code: a video editing assistant and the orchestrator pattern.",
+  "owner": {
+    "name": "euri16",
+    "url": "https://github.com/euri16"
+  },
+  "plugins": [
+    {
+      "name": "video-assistant",
+      "source": "./plugins/video-assistant",
+      "description": "Short vertical videos with an agent, from research and script to the edited MP4, its cover, its caption and its schedule in Buffer. Local transcription, takes, sound, HyperFrames edits and quality checks, with every decision of taste approved by you.",
+      "category": "creativity",
+      "homepage": "https://github.com/euri16/ai-skills/tree/main/plugins/video-assistant",
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "orchestrator-pattern",
+      "source": "./plugins/orchestrator-pattern",
+      "description": "Keep a project's knowledge on disk so every new agent session starts knowing how the work is done: a root map, a README per folder, skills and state files, kept true by turning corrections into approved changes and exact rules into scripts.",
+      "category": "productivity",
+      "homepage": "https://github.com/euri16/ai-skills/tree/main/plugins/orchestrator-pattern",
+      "license": "Apache-2.0"
+    }
+  ]
+}
