@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks what `claude plugin validate` does not: that both marketplaces list the same plugins, that each plugin has its
-files, that its Claude Code and Codex manifests agree, that every skill's name matches its folder, and that a plugin
-changed since BASE raised its version and has a CHANGELOG entry for it.
+files, that its Claude Code and Codex manifests agree, that every skill's name matches its folder (in the plugins and in
+`skills/`), and that a plugin changed since BASE raised its version and has a CHANGELOG entry for it.
 
 Usage: check-plugins.py [BASE]   BASE is a commit to compare with (in CI, the pull request's base).
 Exit codes: 0 everything passes; 1 a check fails; 2 wrong arguments.
@@ -36,13 +36,21 @@ def load(path):
         return {}
 
 
+def check_skill_names(folder):
+    for skill in sorted(folder.glob("*/SKILL.md")):
+        head = skill.read_text().split("---", 2)
+        match = re.search(r"^name:\s*['\"]?([^'\"\n]+)", head[1] if len(head) > 2 else "", re.M)
+        if not match or match.group(1).strip() != skill.parent.name:
+            fail(f"{skill.relative_to(ROOT)}: its name does not match its folder")
+
+
 def main():
     if len(sys.argv) > 2 or (len(sys.argv) == 2 and sys.argv[1] in ("-h", "--help")):
         print(__doc__)
         return 2 if len(sys.argv) > 2 else 0
     base = sys.argv[1] if len(sys.argv) == 2 and set(sys.argv[1]) != {"0"} else None
 
-    plugin_dirs = sorted(p.name for p in (ROOT / "plugins").iterdir() if p.is_dir())
+    plugin_dirs = sorted(p.name for p in (ROOT / "plugins").iterdir() if p.is_dir() and not p.name.startswith("."))
     claude_market = load(ROOT / ".claude-plugin/marketplace.json")
     codex_market = load(ROOT / ".agents/plugins/marketplace.json")
     for label, market, source in (
@@ -77,11 +85,7 @@ def main():
         if f"## [{version}]" not in changelog:
             fail(f"plugins/{name}: CHANGELOG.md has no '## [{version}]' entry")
 
-        for skill in sorted((plugin / "skills").glob("*/SKILL.md")):
-            head = skill.read_text().split("---", 2)
-            match = re.search(r"^name:\s*['\"]?([^'\"\n]+)", head[1] if len(head) > 2 else "", re.M)
-            if not match or match.group(1).strip() != skill.parent.name:
-                fail(f"{skill.relative_to(ROOT)}: its name does not match its folder")
+        check_skill_names(plugin / "skills")
 
         if base:
             changed = git("diff", "--name-only", base, "HEAD", "--", f"plugins/{name}").stdout.split()
@@ -90,6 +94,8 @@ def main():
                 old_version = json.loads(old.stdout).get("version") if old.returncode == 0 else None
                 if old_version == version:
                     fail(f"plugins/{name} changed ({len(changed)} files) but its version is still {version}")
+
+    check_skill_names(ROOT / "skills")
 
     for e in errors:
         print(f"FAIL: {e}")

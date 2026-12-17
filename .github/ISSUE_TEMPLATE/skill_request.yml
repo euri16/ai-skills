@@ -3,13 +3,13 @@ description: A new skill, or a change to how an existing one works
 labels: [enhancement]
 body:
   - type: dropdown
-    id: plugin
+    id: skills
     attributes:
-      label: Plugin
+      label: Skills
       options:
-        - video-assistant
-        - orchestrator-pattern
-        - A new plugin
+        - Video assistant (the video-assistant plugin)
+        - Orchestrator pattern (the skills in skills/)
+        - Something new
     validations:
       required: true
   - type: textarea

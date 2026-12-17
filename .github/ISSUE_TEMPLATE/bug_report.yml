@@ -3,12 +3,12 @@ description: A skill did something wrong, failed or could not be installed
 labels: [bug]
 body:
   - type: dropdown
-    id: plugin
+    id: skills
     attributes:
-      label: Plugin
+      label: Skills
       options:
-        - video-assistant
-        - orchestrator-pattern
+        - Video assistant (the video-assistant plugin)
+        - Orchestrator pattern (the skills in skills/)
     validations:
       required: true
   - type: input
@@ -31,7 +31,7 @@ body:
     id: versions
     attributes:
       label: Versions
-      description: The plugin's version (`claude plugin list` or `codex plugin list`), your agent and its version, and your operating system.
+      description: The plugin's version if you installed it as a plugin (`claude plugin list` or `codex plugin list`), your agent and its version, and your operating system.
       placeholder: video-assistant 1.0.0, Claude Code 2.1.351, macOS 15 on Apple Silicon
     validations:
       required: true
