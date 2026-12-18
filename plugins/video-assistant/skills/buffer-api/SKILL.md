@@ -5,6 +5,8 @@ description: Operates the user's Buffer account through the `buffer` CLI over Bu
 
 # Buffer API
 
+First read the workspace's `video-assistant.json` if present. Apply [workspace overrides](../../CONVENTIONS.md#workspace-overrides) to every step, reference and example, including commands and output paths.
+
 Official connection to Buffer with a personal API key (Settings › API), no
 MCP. Everything goes through the `buffer` CLI (`scripts/buffer.mjs`, no
 dependencies). The CLI discovers the account's organization and channels at

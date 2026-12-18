@@ -18,6 +18,8 @@ output says so; the other three run the same. What it measures:
 """
 import json, os, subprocess, sys
 
+from edit_workspace import workspace
+
 if len(sys.argv) != 2 or sys.argv[1] in ("-h", "--help"):
     print(__doc__)
     sys.exit(0 if len(sys.argv) == 2 else 2)
@@ -44,9 +46,9 @@ def speech_prob(y, t):
 
 
 project = sys.argv[1]
-if not os.path.exists(os.path.join(project, "cut.json")):
+if not os.path.exists(os.path.join(project, workspace.name("cut.json"))):
     sys.exit(f"verify-cut: cut.json not found in {project}")
-cut = json.load(open(os.path.join(project, "cut.json")))
+cut = json.load(open(os.path.join(project, workspace.name("cut.json"))))
 name = cut.get("master", "clip.mp4")
 if name not in ("clip.mp4", "voice.wav"):
     sys.exit(f"verify-cut: cut.json names the master {name!r}; it must be clip.mp4 or voice.wav")

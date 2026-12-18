@@ -29,7 +29,7 @@ The orchestrator pattern's skills are not in the marketplace: users copy them or
 - **Prerequisites first.** A skill that needs files, tools or keys starts its `SKILL.md` with a "Prerequisites" table of them and how to set each one up; it checks them before doing anything else and reads environment variables without printing them. A tool the video skills need also goes in `check-setup`'s script and in the plugin's README.
 - **Keys and accounts.** Keys come from environment variables, never from files in the workspace or the repository. A skill that needs an outside account says so in its prerequisites and in the plugin's README under "Outside accounts".
 - **The human approves.** A skill proposes and waits for approval before it renders, publishes, schedules or writes the user's documents.
-- **Language.** Skills, docs, commits and pull requests are in English; the skills answer the user in their language.
+- **Language.** Write all plugin content in English, including examples, tests, filenames, keys, comments and messages. Map local names only in the workspace’s `video-assistant.json`. Skills answer users in their language. Docs, commits and pull requests are in English.
 - **Codex.** Add `agents/openai.yaml` with the display name, a short description and a default prompt, like the other skills.
 
 ## Versions and the changelog

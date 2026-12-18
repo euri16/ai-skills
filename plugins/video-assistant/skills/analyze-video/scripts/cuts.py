@@ -59,6 +59,8 @@ How it decides:
 - Every new cut has to pass audit-cuts.py before anyone sees it: this script clears the row's "audit".
 """
 import json, os, subprocess, sys
+import video_context as workspace
+
 if len(sys.argv) < 3: sys.exit(__doc__)
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -84,9 +86,10 @@ def face_zone(f, t):
         return (0.3, 0.2, 0.7, 0.55)
     x, y, w, h = max(faces, key=lambda c: c[2] * c[3])
     return (max(0, (x - 0.1 * w) / X), max(0, (y - 0.05 * h) / Y), min(1, (x + 1.1 * w) / X), min(1, (y + 1.15 * h) / Y))
-sj = os.path.join(tdir, "sentences.json")
+sj = os.path.join(tdir, workspace.name("sentences.json"))
 sentences = json.load(open(sj))
-T = {(x["file"], x["take"]): x for x in json.load(open(os.path.join(tdir, "../analysis/takes.json")))}
+workspace.check_choices(sentences, "takes")
+T = {(x["file"], x["take"]): x for x in json.load(open(os.path.join(tdir, "..", workspace.name("analysis"), workspace.name("takes.json"))))}
 BEFORE = (0.05, 0.02)                            # margin before the voice (maximum, minimum), s
 AFTER = {"closed": (0.04, 0.25), "open": (0.02, 0.12)}   # after the audible end: (air of the cut, window where a change is searched)
 PLOSIVES = tuple("ptkcqbdg")                     # last letters of a word that ends in a plosive (Latin-script spelling)

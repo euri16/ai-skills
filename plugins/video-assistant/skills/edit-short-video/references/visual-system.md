@@ -25,6 +25,8 @@ The rules below name colors and fonts by role. Map each role to the values of `b
 
 No color outside the palette of `visual-identity.md`.
 
+For a light variant, map the surface and its text together. Recheck captions over footage, outlines, shadows and the contrast of accent words on both backgrounds. Use the same motion and spacing unless the brand guide specifies otherwise.
+
 ## Principle
 
 An effect earns its place when it points at what is being said (a color, an arrow, a highlight), reveals it in parts and arrives in sync with the word. An effect looks cheap when it runs alongside the content without referring to it: zoom on every phrase, whoosh on every cut, emojis, generic b-roll, text that repeats the voice, music that competes, default fonts, linear motion, long animations or bounce on everything.

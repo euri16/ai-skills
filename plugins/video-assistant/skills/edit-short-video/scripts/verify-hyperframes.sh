@@ -15,9 +15,18 @@ case "${1:-}" in -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0;;
 skill=$(cd "$(dirname "$0")/.." && pwd)
 state="$skill/assets/hyperframes-verified.txt"
 old=$(awk 'NR==1{print $1}' "$state")
-if [ -z "${HYPERFRAMES_CLI:-}" ]; then echo "HyperFrames $old: the verified version (npx); nothing to check"; exit 0; fi
-read -r -a hf <<< "$HYPERFRAMES_CLI"
-new=$("${hf[@]}" --version 2>/dev/null | tail -n1) || { echo "FAIL: '$HYPERFRAMES_CLI --version' does not run. Unset HYPERFRAMES_CLI to use $old."; exit 1; }
+context="$(dirname "$0")/../../analyze-video/scripts/video_context.py"
+hf=()
+if [ -f "$context" ] && command -v python3 >/dev/null; then
+  args=$(python3 "$context" hyperframes) || exit 1
+  if [ -n "$args" ]; then
+    while IFS= read -r arg; do hf+=("$arg"); done <<< "$args"
+  fi
+elif [ -n "${HYPERFRAMES_CLI:-}" ]; then
+  read -r -a hf <<< "$HYPERFRAMES_CLI"
+fi
+if [ "${#hf[@]}" -eq 0 ]; then echo "HyperFrames $old: the verified version (npx); nothing to check"; exit 0; fi
+new=$("${hf[@]}" --version 2>/dev/null | tail -n1) || { echo "FAIL: '${hf[*]} --version' does not run. Unset HYPERFRAMES_CLI to use $old."; exit 1; }
 record() {
   printf '%s %s\n' "$new" "$(date +%F)" > "$state"
   echo "HyperFrames $new verified and recorded in $state."

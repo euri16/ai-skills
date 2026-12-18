@@ -5,7 +5,11 @@ description: Frame one content idea quickly for a creator's brand, check the few
 
 # Research Content Topic
 
+First read the workspace's `video-assistant.json` if present. Apply [workspace overrides](../../CONVENTIONS.md#workspace-overrides) to every step, reference and example, including commands and output paths.
+
 Write everything the user reads (chat, questions, the recommendation) in the user's language, or in the one the workspace instructions set.
+
+For broad or contested questions, use the workspace's deep-research workflow when available and authorized. Bring the sources and uncertainties back into the dossier.
 
 ## Prerequisites
 
@@ -49,7 +53,7 @@ Confidence scale:
 
 ## Recommend the content
 
-Save the recommendation as a Markdown file and answer in the chat with its path, the thesis and the recommended angle. If the research serves one piece that already has a folder, save it as `research.md` in that folder (`social/<piece>/research.md`); otherwise save it in the workspace's `reports/` folder as `reports/YYYY-MM-DD-<slug>.md`, with the date the research was done. The file contains:
+Save the recommendation as a Markdown file and answer in the chat with its path, the thesis and the recommended angle. If the research serves one piece that already has a folder, use `paths.pieceResearch` relative to that folder (default `research.md`), creating parent directories as needed; otherwise save it in the workspace's `reports/` folder as `reports/YYYY-MM-DD-<slug>.md`, with the date the research was done. The file contains:
 
 ```markdown
 ## Editorial recommendation

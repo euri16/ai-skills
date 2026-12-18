@@ -1,8 +1,8 @@
 """Shared by review-script.py and record-script.py: reads script.md and hooks.md, holds the pages' texts and writes
 the pages.
 
-script.md and hooks.md have their headings, field names and column names in the user's language. The names below are
-the English and Spanish ones; for another language, add its names to SECTIONS and FIELDS (lowercase). The tables are
+script.md and hooks.md have their headings, field names and column names in the user's language. Map headings and
+labels in the workspace's video-assistant.json under fields. The tables are
 read by position, so their column names can be in any language: "For recording" is Clip | Part | Sentence | How to say
 it, and the alternatives of hooks.md are # | Template | What stops the scroll | Spoken line | Second line | Frame 0 |
 On-screen text | Score.
@@ -16,39 +16,58 @@ import json
 import os
 import re
 import sys
+from pathlib import Path
+
+shared = Path(__file__).resolve().parents[2] / "analyze-video/scripts"
+if (shared / "video_context.py").is_file():
+    sys.path.insert(0, str(shared))
+    import video_context as workspace
+elif "-h" in sys.argv or "--help" in sys.argv:
+    class HelpDefaults:
+        @staticmethod
+        def field(key):
+            return key
+
+    workspace = HelpDefaults()
+else:
+    sys.exit("Missing video_context.py: install the analyze-video skill next to this one")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STYLES = os.path.join(HERE, "../../analyze-video/assets/preview-base.css")
 
+def labels_for(*keys):
+    return {workspace.field(key).lower() for key in keys}
+
+
 SECTIONS = {
-    "plan": {"agreed plan", "plan acordado"},
-    "concept": {"concept", "concepto"},
-    "hook": {"hook"},
-    "spoken": {"spoken script", "guion hablado"},
-    "recording": {"for recording", "para grabar"},
-    "unified": {"unified script", "guion unificado"},
+    "plan": labels_for("Agreed plan"),
+    "concept": labels_for("Concept"),
+    "hook": labels_for("Hook"),
+    "spoken": labels_for("Spoken script"),
+    "recording": labels_for("For recording"),
+    "unified": labels_for("Unified script"),
 }
 
 FIELDS = {
-    "status": {"status", "estado"},
-    "date": {"date", "fecha"},
-    "template": {"template", "type", "hook type", "tipo", "tipo de hook", "plantilla"},
-    "line": {"spoken line", "line", "frase hablada", "frase"},
-    "second": {"second line", "second sentence", "segunda frase", "segunda línea"},
-    "frame0": {"first frame", "frame 0", "primer frame"},
-    "on_screen_text": {"on-screen text", "on screen text", "texto en pantalla"},
-    "delivery": {"delivery"},
-    "why": {"why this one", "why not", "por qué este", "por qué no"},
-    "say": {"say", "voice-over", "voice over", "dices", "voz en off"},
-    "on_screen": {"on screen", "se ve"},
-    "sound": {"sound", "suena"},
-    "words": {"words", "total words", "palabras"},
+    "status": labels_for("Status"),
+    "date": labels_for("Date"),
+    "template": labels_for("Template", "Type", "Hook type"),
+    "line": labels_for("Spoken line", "Line"),
+    "second": labels_for("Second line", "Second sentence"),
+    "frame0": labels_for("First frame", "Frame 0"),
+    "on_screen_text": labels_for("On-screen text", "On screen text"),
+    "delivery": labels_for("Delivery"),
+    "why": labels_for("Why this one", "Why not"),
+    "say": labels_for("Say", "Voice-over", "Voice over"),
+    "on_screen": labels_for("On screen"),
+    "sound": labels_for("Sound"),
+    "words": labels_for("Words", "Total words"),
 }
 
-NONE_WORDS = ("none", "ninguna", "ninguno", "—", "–", "-")
-OPEN_WORDS = r"\b(open|abierta)\b"
-ROUND_WORDS = r"\b(?:round|ronda)\s+(\d+)\s*(?::\s*(.+))?"
-CHOSEN_WORDS = r"\b(?:chosen|elegido)\b\D*?(\d+)"
+NONE_WORDS = labels_for("none") | {"—", "–", "-"}
+OPEN_WORDS = rf"\b{re.escape(workspace.field('open'))}\b"
+ROUND_WORDS = rf"\b{re.escape(workspace.field('Round'))}\s+(\d+)\s*(?::\s*(.+))?"
+CHOSEN_WORDS = rf"\b{re.escape(workspace.field('chosen'))}\b\D*?(\d+)"
 
 LABELS = {
     "lang": "en",
@@ -124,6 +143,7 @@ LABELS = {
     "clip": "Clip",
     "part": "Part",
     "sentence": "Sentence",
+    "speaker": "Speaker",
     "how_to_say": "How to say it",
     "no_recording_table": "This script has no \"For recording\" table yet.",
     "no_concept": "This script has no concept section.",
@@ -187,7 +207,7 @@ LABELS = {
 
 def load_labels(out_dir):
     labels = dict(LABELS)
-    path = os.path.join(out_dir, "labels.json")
+    path = os.path.join(out_dir, workspace.name("labels.json"))
     if os.path.isfile(path):
         try:
             with open(path, encoding="utf-8") as fh:
@@ -227,7 +247,8 @@ def render_page(template_name, values, labels, out_path):
         sys.exit(f"{STYLES} is missing: install the analyze-video skill next to this one (the pages take their styles "
                  "from it and are served by its serve-choice-page.py)")
     page = read(os.path.join(HERE, "../assets", template_name))
-    values = dict(values, BASE_STYLES=read(STYLES), LABELS_JSON=script_json(labels))
+    page = page.replace('fetch("script-state.json",', 'fetch(' + script_json(workspace.name("script-state.json")) + ',')
+    values = dict(values, BASE_STYLES=read(STYLES), LABELS_JSON=script_json(labels), HOOK_LABEL=script_json(workspace.field("Hook")))
     values.update({"L." + k: html.escape(v) for k, v in labels.items()})
     placeholder = re.compile(r"\{\{([A-Za-z_.]+)\}\}")
     missing = sorted(set(placeholder.findall(page)) - set(values))
@@ -255,7 +276,7 @@ def unquote(s):
 
 
 def second_line(s):
-    """A second line written as "none", "ninguna" or a dash means there is none."""
+    """A second line written as "none" or a dash means there is none."""
     s = unquote(s)
     return "" if not s or s.lower().split(" ")[0].rstrip(".,;:") in NONE_WORDS else s
 
@@ -324,7 +345,7 @@ def table(text):
 
 
 def is_open(how):
-    return bool(re.search(OPEN_WORDS, (how or "").lower()))
+    return bool(re.search(OPEN_WORDS, how or "", re.I))
 
 
 def hook_line(value):
@@ -365,7 +386,7 @@ def parse_script(path):
     hook = out["hook"]
     for ln in sec.get("hook", "").splitlines():
         s = ln.strip()
-        if re.match(r"^[-*]\s*(\*\*)?hook(\*\*)?\s*:", s, re.I) and not hook["line"]:
+        if re.match(rf"^[-*]\s*(\*\*)?{re.escape(workspace.field('Hook'))}(\*\*)?\s*:", s, re.I) and not hook["line"]:
             hook["template"], hook["line"] = hook_line(s.split(":", 1)[1])
             continue
         f = field(s)
@@ -401,14 +422,17 @@ def parse_script(path):
             break
         if s:
             out["notes"].append(plain(s.lstrip("-* ")))
-    if len(headers) >= 3:
+    speaker = next((i for i, h in enumerate(headers)
+                    if plain(h).lower() in labels_for("Speaker", "Who")), None)
+    if len(headers) - int(speaker is not None) >= 3:
         for r in rows:
+            who = plain(r.pop(speaker)) if speaker is not None else ""
             sentence = plain(r[2])
             if not sentence:
                 continue
             how = plain(r[3]) if len(r) > 3 else ""
             out["clips"].append({"clip": plain(r[0]) or f"{len(out['clips']) + 1:02d}", "part": plain(r[1]),
-                                 "sentence": sentence, "how": how, "open": is_open(how)})
+                                 "speaker": who, "sentence": sentence, "how": how, "open": is_open(how)})
 
     beat = None
     for ln in sec.get("unified", "").splitlines():
@@ -430,7 +454,7 @@ def parse_script(path):
         if f and f[0] in ("say", "on_screen", "on_screen_text", "sound"):
             beat[f[0]] = unquote(f[1]) if f[0] == "say" else plain(f[1])
 
-    m = re.search(r"(?:chosen hook|hook elegido)[^:\n]*:\s*(?:el\s*)?#?(\d+)", sec.get("plan", ""), re.I)
+    m = re.search(rf"{re.escape(workspace.field('Chosen hook'))}[^:\n]*:[^\d\n]*(\d+)", sec.get("plan", ""), re.I)
     if m:
         out["hook_id_hint"] = m.group(1)
     return out
@@ -448,7 +472,7 @@ def parse_hooks(path, labels):
             m = re.search(CHOSEN_WORDS, f[1], re.I)
             if m:
                 chosen = m.group(1)
-        elif re.match(r"^[-*]\s*(\*\*)?hook(\*\*)?\s*:", ln.strip(), re.I):
+        elif re.match(rf"^[-*]\s*(\*\*)?{re.escape(workspace.field('Hook'))}(\*\*)?\s*:", ln.strip(), re.I):
             chosen_line = hook_line(ln.split(":", 1)[1])[1]
 
     cards = {}

@@ -60,6 +60,8 @@ cut.json, times in seconds of the master (30 fps):
 """
 import argparse, json, math, os, subprocess, sys
 
+from edit_workspace import workspace
+
 FPS, SR = 30, 48000
 MARGIN = 0.05                       # s kept away from another attempt of the same clip
 FADE_IN, FADE_OUT = 0.008, 0.012    # s of audio fade on each segment
@@ -171,11 +173,12 @@ def voice_of(given, words, cut_in, cut_out, name):
 def plan_master(args):
     """One plan entry per row of sentences.json, in whole frames: n (the cut of the take), post (pause on this same take)."""
     piece = os.path.abspath(args.piece)
-    takes_dir = args.takes_dir or os.path.join(piece, "edit/takes")
-    analysis_dir = args.analysis_dir or os.path.join(piece, "edit/analysis")
-    rec_dir = os.path.join(piece, "source/recording")
-    rows = load(os.path.join(takes_dir, "sentences.json"), "sentences.json")
-    attempts = load(os.path.join(analysis_dir, "takes.json"), "takes.json")
+    takes_dir = args.takes_dir or os.path.join(piece, workspace.name("edit"), workspace.name("takes"))
+    analysis_dir = args.analysis_dir or os.path.join(piece, workspace.name("edit"), workspace.name("analysis"))
+    rec_dir = os.path.join(piece, workspace.name("source"), workspace.name("recording"))
+    rows = load(os.path.join(takes_dir, workspace.name("sentences.json")), workspace.name("sentences.json"))
+    workspace.check_choices(rows, "takes")
+    attempts = load(os.path.join(analysis_dir, workspace.name("takes.json")), workspace.name("takes.json"))
     by_take = {(x["file"], x["take"]): x for x in attempts}
     clip_durations = {}
 
@@ -233,9 +236,9 @@ def plan_single(args):
             if args.words:
                 if len(files) > 1:
                     fail("the cut list uses several files and --words gives the words of one: use --analysis-dir")
-                words_of[name] = load(args.words, "words.json")
+                words_of[name] = load(args.words, workspace.name("words.json"))
             else:
-                words_of[name] = load(os.path.join(args.analysis_dir, os.path.splitext(name)[0], "words.json"),
+                words_of[name] = load(os.path.join(args.analysis_dir, os.path.splitext(name)[0], workspace.name("words.json")),
                                       f"words.json of {name}")
         return words_of[name]
 
@@ -267,8 +270,8 @@ def plan_single(args):
 
 
 def build(args, piece, plan):
-    out_dir = os.path.abspath(args.out or os.path.join(piece, "edit/project"))
-    rec_dir = os.path.join(piece, "source/recording")
+    out_dir = os.path.abspath(args.out or os.path.join(piece, workspace.name("edit"), workspace.name("project")))
+    rec_dir = os.path.join(piece, workspace.name("source"), workspace.name("recording"))
     for p in plan:
         if not os.path.exists(os.path.join(rec_dir, p["file"])):
             fail(f"original not found: {os.path.join(rec_dir, p['file'])}")
@@ -339,7 +342,7 @@ def build(args, piece, plan):
 
 def write_cut(out_dir, name, frame, segments, hold):
     json.dump({"master": name, "fps": FPS, "frames": frame, "duration": round(frame / FPS, 4), "hold": round(hold / FPS, 4),
-               "segments": segments}, open(os.path.join(out_dir, "cut.json"), "w"), ensure_ascii=False, indent=1)
+               "segments": segments}, open(os.path.join(out_dir, workspace.name("cut.json")), "w"), ensure_ascii=False, indent=1)
     first = segments[0]["words"][0]["t0"] if segments[0]["words"] else segments[0]["voice_start"]
     if first < 0.4 - 1e-6:
         print(f"warning: the first word starts at {first:.2f} s of the master, under the 0.4 s of the opening rule: start the "

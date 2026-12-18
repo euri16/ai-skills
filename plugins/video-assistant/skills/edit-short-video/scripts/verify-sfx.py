@@ -18,6 +18,8 @@ less that starts or ends within 50 ms of a "cut" of cut.json. What does not reac
 """
 import argparse, html, json, os, re, subprocess, sys
 
+from edit_workspace import workspace
+
 SR, WIN = 48000, 480                                    # 10 ms windows
 
 parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -51,12 +53,12 @@ def stop(msg):
     sys.exit(1)
 
 
-for name in ("index.html", "cut.json"):
+for name in ("index.html", workspace.name("cut.json")):
     if not os.path.exists(os.path.join(args.project, name)):
         stop(f"{name} not found in {args.project}" + (": without a cut master there is no voice to check against "
-             "(a visual video without voice does not run this check)" if name == "cut.json" else ""))
+             "(a visual video without voice does not run this check)" if name == workspace.name("cut.json") else ""))
 page = open(os.path.join(args.project, "index.html")).read()
-cut = json.load(open(os.path.join(args.project, "cut.json")))
+cut = json.load(open(os.path.join(args.project, workspace.name("cut.json"))))
 master = cut.get("master", "clip.mp4")
 if master not in ("clip.mp4", "voice.wav"):
     stop(f"cut.json names the master {master!r}; it must be clip.mp4 or voice.wav")

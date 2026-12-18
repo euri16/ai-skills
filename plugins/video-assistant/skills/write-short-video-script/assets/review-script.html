@@ -469,6 +469,7 @@
 <script>
 const SCRIPT_DATA = {{DATA_JSON}};
 const L = {{LABELS_JSON}};
+const isHook = text => String(text || "").toLowerCase().startsWith({{HOOK_LABEL}}.toLowerCase());
 
 (() => {
   const t = (key, values = {}) => String(L[key] ?? key).replace(/\{(\w+)\}/g, (m, k) => (k in values ? values[k] : m));
@@ -586,7 +587,10 @@ const L = {{LABELS_JSON}};
     }
   }
 
+  let restoreFailed = false;
+  let hookTouched = false;
   function retrySave() {
+    if (restoreFailed && !hookTouched) return restoreHook();
     if (lastFailedId) saveHook(lastFailedId);
   }
   bannerRetry.addEventListener("click", retrySave);
@@ -709,7 +713,6 @@ const L = {{LABELS_JSON}};
     const h = hookById.get(selectedId) || SCRIPT_DATA.current_hook;
     const isChanged = originalId && selectedId !== originalId;
     const hookText = h ? fullHookLine(h) : "";
-    const isHook = s => /^hook/i.test(s || "");
 
     document.getElementById("words-chip").textContent = "· " + (SCRIPT_DATA.words || t("clips_count", { count: (SCRIPT_DATA.clips || []).length }));
 
@@ -757,13 +760,15 @@ const L = {{LABELS_JSON}};
 
     // For recording
     const clips = SCRIPT_DATA.clips || [];
+    const speakers = clips.some(c => c.speaker);
     document.getElementById("pane-recording").innerHTML = clips.length
       ? `<div class="clips-table-wrap"><table class="clips-table"><thead><tr><th>${esc(t("clip"))}</th><th>${esc(t("part"))}</th>` +
+        (speakers ? `<th>${esc(t("speaker"))}</th>` : "") +
         `<th>${esc(t("sentence"))}</th><th>${esc(t("how_to_say"))}</th></tr></thead><tbody>` +
         clips.map((c, idx) => {
           const hookClip = idx === 0 && isHook(c.part);
           const sentence = hookClip && isChanged && hookText ? hookText : c.sentence;
-          return `<tr><td>${esc(c.clip)}</td><td>${esc(c.part)}</td><td>${esc(sentence)}</td><td>${esc(c.how)}</td></tr>`;
+          return `<tr><td>${esc(c.clip)}</td><td>${esc(c.part)}</td>${speakers ? `<td>${esc(c.speaker)}</td>` : ""}<td>${esc(sentence)}</td><td>${esc(c.how)}</td></tr>`;
         }).join("") +
         `</tbody></table></div>`
       : `<p style="color:var(--ds-text-muted)">${esc(t("no_recording_table"))}</p>`;
@@ -776,6 +781,7 @@ const L = {{LABELS_JSON}};
   }
 
   function selectHook(id, persist = true) {
+    hookTouched = true;
     selectedId = String(id);
     renderHero();
     renderHooksList();
@@ -836,10 +842,12 @@ const L = {{LABELS_JSON}};
   renderHooksList();
   renderScript();
 
-  if (live) {
+  function restoreHook() {
+    restoreFailed = false;
     fetch("state", { cache: "no-store" })
       .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then(state => {
+        if (hookTouched) return;
         if (state && state.hook && hookById.has(String(state.hook))) {
           selectedId = String(state.hook);
           activeRound = roundOf(selectedId) || activeRound;
@@ -852,8 +860,13 @@ const L = {{LABELS_JSON}};
         }
       })
       .catch(() => {
-        setStatus("error", t("state_failed"), t("offline"));
+        if (hookTouched) return;
+        restoreFailed = true;
+        setStatus("error", t("state_failed"), t("offline"), true);
       });
+  }
+  if (live) {
+    restoreHook();
   } else {
     setStatus("offline", t("local_file"), "");
   }

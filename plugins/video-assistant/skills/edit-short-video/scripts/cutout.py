@@ -25,14 +25,17 @@ opening a halo.
 """
 import argparse, json, os, platform, shlex, shutil, subprocess, sys, tempfile
 
+from edit_workspace import workspace
+
 SKILL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAC = platform.system() == "Darwin"
 
 
 def hyperframes_cli():
     """The HyperFrames CLI as a list: HYPERFRAMES_CLI, or npx with the version the recipes were verified with."""
-    if os.environ.get("HYPERFRAMES_CLI"):
-        return shlex.split(os.environ["HYPERFRAMES_CLI"])
+    cli = os.getenv("HYPERFRAMES_CLI") or workspace.command("hyperframes")
+    if cli:
+        return shlex.split(cli)
     version = open(os.path.join(SKILL, "assets", "hyperframes-verified.txt")).read().split()[0]
     return ["npx", "--yes", f"hyperframes@{version}"]
 
@@ -64,7 +67,7 @@ def by_command(video, out):
     n, fps = frames(video)
     d = tempfile.mkdtemp()
     try:
-        subprocess.run(shlex.split(os.environ["PORTRAIT_MATTE_CMD"]) + [video, d], check=True)
+        subprocess.run(workspace.matte_args(video, d), check=True)
         count_masks(d, n)
         mux(video, d, out, fps)
         print(f"portrait cutout with PORTRAIT_MATTE_CMD: {n} frames")
@@ -113,7 +116,7 @@ a = ap.parse_args()
 if not os.path.exists(a.video):
     sys.exit(f"cutout: file not found: {a.video}")
 engines = {"command": by_command, "portrait": portrait, "fast": fast}
-if a.engine == "command" and not os.environ.get("PORTRAIT_MATTE_CMD"):
+if a.engine == "command" and not (os.getenv("PORTRAIT_MATTE_CMD") or workspace.command("matte")):
     sys.exit("cutout: --engine command needs PORTRAIT_MATTE_CMD (see --help)")
 if a.engine != "auto":
     try:
@@ -122,7 +125,7 @@ if a.engine != "auto":
         sys.exit(f"cutout: the {a.engine} engine failed: {e}")
     sys.exit(0)
 local = "fast" if MAC else "portrait"
-if os.environ.get("PORTRAIT_MATTE_CMD"):
+if (os.getenv("PORTRAIT_MATTE_CMD") or workspace.command("matte")):
     try:
         by_command(a.video, a.out)
         sys.exit(0)

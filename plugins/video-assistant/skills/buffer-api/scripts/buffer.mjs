@@ -26,15 +26,22 @@
 //   BUFFER_ORGANIZATION       optional: id or name of the Buffer organization to work on (default: the account's first).
 //
 // Exit codes: 0 ok · 1 API error · 2 local validation · 3 missing or invalid key · 4 rate limit.
+import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+if (process.env.HTTPS_PROXY || process.env.https_proxy) http.setGlobalProxyFromEnv?.();
+
 export const WORKSPACE = path.resolve(process.env.WORKSPACE_ROOT || process.cwd());
-const STATE_DIR = path.resolve(WORKSPACE, process.env.BUFFER_STATE_DIR || '.buffer-state');
-const REGISTRY = path.join(STATE_DIR, 'media.json');
+export const configFile = path.join(WORKSPACE, 'video-assistant.json');
+export const config = fs.existsSync(configFile) ? JSON.parse(fs.readFileSync(configFile, 'utf8')) : {};
+const REGISTRY = process.env.BUFFER_STATE_DIR
+  ? path.resolve(WORKSPACE, process.env.BUFFER_STATE_DIR, 'media.json')
+  : path.resolve(WORKSPACE, config.paths?.bufferRegistry || '.buffer-state/media.json');
+const STATE_DIR = path.dirname(REGISTRY);
 const ENDPOINT = process.env.BUFFER_API_URL || 'https://api.buffer.com';
 // Scheduled posts per channel allowed by the account's plan; null when the user has not declared it.
 const QUEUE_LIMIT = (() => {

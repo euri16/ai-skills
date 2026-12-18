@@ -82,6 +82,10 @@ if have uv; then report uv ok "uv" "$(uv --version 2>/dev/null)"
 else report uv missing "uv" "curl -LsSf https://astral.sh/uv/install.sh | sh (or brew install uv)"; fi
 
 # Chrome or Chromium, found the way the skills' scripts find it
+context="$(dirname "$0")/../../analyze-video/scripts/video_context.py"
+if [ -f "$context" ] && command -v python3 >/dev/null; then
+  CHROME_BIN="${CHROME_BIN:-$(python3 "$context" chrome)}"
+fi
 chrome=""
 if [ -n "${CHROME_BIN:-}" ]; then chrome="$CHROME_BIN"
 elif [ -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" ]; then
@@ -112,7 +116,16 @@ elif [ "$run_hf" -eq 0 ]; then
   report hyperframes skipped "HyperFrames" "not run: pass --hyperframes to download and run it"
 else
   hf_version=$(awk 'NR==1{print $1}' "$verified")
-  read -r -a hf <<< "${HYPERFRAMES_CLI:-npx --yes hyperframes@$hf_version}"
+  hf=()
+  if [ -f "$context" ] && command -v python3 >/dev/null; then
+    args=$(python3 "$context" hyperframes) || exit 2
+    if [ -n "$args" ]; then
+      while IFS= read -r arg; do hf+=("$arg"); done <<< "$args"
+    fi
+  elif [ -n "${HYPERFRAMES_CLI:-}" ]; then
+    read -r -a hf <<< "$HYPERFRAMES_CLI"
+  fi
+  if [ "${#hf[@]}" -eq 0 ]; then hf=(npx --yes "hyperframes@$hf_version"); fi
   if out=$("${hf[@]}" --version 2>/dev/null | tail -n1) && [ -n "$out" ]; then
     report hyperframes ok "HyperFrames" "$out${HYPERFRAMES_CLI:+ (HYPERFRAMES_CLI)}"
   else

@@ -1,5 +1,7 @@
 # HyperFrames recipes for the edit
 
+Resolve `commands.hyperframes` at the workspace root before changing directories. A configured launcher (including an installed plugin CLI) replaces the npx default unless `HYPERFRAMES_CLI` is set.
+
 The HyperFrames CLI runs from the project folder as `$HF <command>`, with `HF="${HYPERFRAMES_CLI:-npx --yes hyperframes@<version>}"`: by default the version these recipes were verified with, recorded in `assets/hyperframes-verified.txt` (0.10.10). To run another CLI (a global install, a plugin that updates itself), set `HYPERFRAMES_CLI` and run `<skill-dir>/scripts/verify-hyperframes.sh` before the first composition of a session (`SKILL.md`, "Dependencies"). Verified on macOS with Apple Silicon and on Linux, with ffmpeg builds without libass, drawtext or zscale. Local render of a talking-head piece: about 4 s of processing per second of video at 30 fps. `<skill-dir>` in a command stands for the path of this skill's folder; replace it with the real path. Piece paths (`social/<piece>/...`) are relative to the workspace root (layout in the plugin's `CONVENTIONS.md`); the `$HF` commands and the paths that start with `assets/`, `renders/` or `clip.mp4` run from the project folder, `social/<piece>/edit/project/`.
 
 If the HyperFrames skills are installed (its `hyperframes` skill), read its contract before the first composition of the session; its work loop and its desktop app steps do not apply, since the proposal, approval and render flow of this skill replaces them. Summary of the contract these recipes use: root `<div data-composition-id="main" data-start data-duration data-width data-height data-fps>`; every element visible over time carries `class="clip"`, `data-start`, `data-duration` and `data-track-index`, and a stable `id`; a `<video>` carries `data-has-audio`, and `<video>` and `<audio>` carry `data-volume`; a single paused GSAP timeline in `window.__timelines["main"]`; HyperFrames finds it and plays it deterministically.
@@ -356,6 +358,10 @@ tl.to(['#giant','#giant2'],{opacity:0,scale:1.02,duration:0.2,ease:'power2.in'},
 tl.to('#dim',{opacity:0,duration:0.25,ease:'power2.in'},2.95);
 ```
 
+### A real object in 3D
+
+Use Three.js when a turn exposes another side, the camera moves around an object or reflections must change with the view. Start from a licensed GLB or build the parts to scale. Check the pivot and silhouette from the front and side. Give the object thickness, bevels, materials, soft directional light and a contact shadow. Match the camera perspective to the take. Load meshes and textures before capture. Drive the camera, transforms and shader time from the composition timeline, with a render on seek. Avoid an independent animation loop. Compare snapshots of the same frame reached from both directions, including at the widest turn.
+
 ### Parallax (continuous, no jump)
 
 ```css
@@ -471,3 +477,7 @@ GSAP traps in HyperFrames:
 Several formats of a piece (vertical and horizontal): one template with the scene, the data and the timeline shared, classes per format (`.fmt-v`, `.fmt-h`) for positions, sizes and scale, and a build script that writes one project per format. The generated projects are not edited by hand and the timings live in a single place (constants or a JSON). Each format is composed separately (vertical: text on top and object below; horizontal: text on one side and object on the other), never cropped from the other. What does not go into the workspace (crops, processed audio, generated projects) is rebuilt with a script, and the result is checked to be identical before deleting anything.
 
 Known non-blocking `check` warnings: `studio_missing_editable_id` (give everything an `id`) and `duplicate_audio_track` when two SFX share a track and overlap (move one to track 11).
+
+### Props that follow a face
+
+For dark props photographed on white, use an inverted luminance matte to preserve fine edges. Track the original take with MediaPipe Face Mesh. Smooth landmarks over five frames, then scale and rotate with the line between outer eye corners (33 and 263). Choose anchor points near the attachment, such as nose base 2, upper lip 0 or mouth corners 61 and 291. Match focus with a slight blur and soft shadow. Reuse the transform and timing across overlapping layers. Inspect turns and changes of expression at full size. If tracking drops, correct those frames before rendering.

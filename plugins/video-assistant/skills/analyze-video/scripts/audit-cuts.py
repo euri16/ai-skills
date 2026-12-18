@@ -20,6 +20,8 @@ Writes "audit" in each audited row of sentences.json ({"Take N": "OK" or the pro
 does not audit keep their earlier result) and prints a table. Exit code 1 if any audited take fails. choose-takes.py does not build the page while a cut is unaudited or failing.
 """
 import json, os, re, subprocess, sys, unicodedata
+import video_context as workspace
+
 if len(sys.argv) < 3 or sys.argv[1] in ("-h", "--help"): sys.exit(__doc__)
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -31,9 +33,10 @@ AFTER_VOICE_MAX = 0.28     # s from the last speech Silero hears to the out poin
 rec, tdir = sys.argv[1:3]
 only_rows = set(sys.argv[sys.argv.index("--rows") + 1].split(",")) if "--rows" in sys.argv else None
 chosen_only = "--chosen-only" in sys.argv
-sj = os.path.join(tdir, "sentences.json")
+sj = os.path.join(tdir, workspace.name("sentences.json"))
 sentences = json.load(open(sj))
-TAKES = {(x["file"], x["take"]): x for x in json.load(open(os.path.join(tdir, "../analysis/takes.json")))}
+workspace.check_choices(sentences, "takes")
+TAKES = {(x["file"], x["take"]): x for x in json.load(open(os.path.join(tdir, "..", workspace.name("analysis"), workspace.name("takes.json"))))}
 DEFAULT_LANGUAGE = os.environ.get("WHISPER_LANGUAGE") or "auto"
 
 def take_file(row, k):

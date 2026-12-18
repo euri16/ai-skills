@@ -5,6 +5,8 @@ description: Schedule in Buffer an already approved piece from `social/<YYYY-MM-
 
 # Schedule social piece
 
+First read the workspace's `video-assistant.json` if present. Apply [workspace overrides](../../CONVENTIONS.md#workspace-overrides) to every step, reference and example, including commands and output paths.
+
 Bridge between the piece records in `social/` and Buffer. The script runs
 the `buffer` CLI that ships with the `buffer-api` skill, so both skills are
 installed side by side (Prerequisites). When the agent also has

@@ -5,6 +5,8 @@ description: Generate or edit AI images for a content piece when what is needed 
 
 # Generate AI Images
 
+First read the workspace's `video-assistant.json` if present. Apply [workspace overrides](../../CONVENTIONS.md#workspace-overrides) to every step, reference and example, including commands and output paths.
+
 AI solves what the camera did not capture: a gesture that never made it into a take, an explosion that cannot be filmed in a room, a background for a scene. The risk is that the image stops being honest: a face that is no longer the creator's, an effect that looks like something else, an invented person presented as real. This skill generates little, starting from the real material whenever it exists, compares every result with the original and uses nothing without the approval of the user.
 
 The creator is the person who appears in the videos and photos; the user is who decides and approves. The workspace layout (`social/<piece>/`, `piece.md`, `brand-guide/`) is described in the plugin's `CONVENTIONS.md`.

@@ -5,6 +5,8 @@ description: Design Instagram Reel covers with the workspace's visual identity f
 
 # Design Reel Cover
 
+First read the workspace's `video-assistant.json` if present. Apply [workspace overrides](../../CONVENTIONS.md#workspace-overrides) to every step, reference and example, including commands and output paths.
+
 A cover exists for a single thing: that someone looking at the profile taps that video. In the feed and in the Reels tab the video plays by itself and the first second does the work; where the cover decides is the profile grid, in a tile about 120 px wide on the phone. Design for that size.
 
 Write everything the user reads (chat, questions, option names) in the user's language, or the one the workspace instructions set; on-canvas text goes in the language of the piece.
@@ -44,6 +46,8 @@ Check these when the skill is invoked, before doing anything else. Check that en
 | `COMPARE_BG`, `COMPARE_INK`, `COMPARE_FONT`, `COMPARE_GRID_LABEL` | No | Background, text and outline color, label font and grid caption of the comparison sheet. Defaults: a neutral dark sheet (`#15171C`, `#F3F1EC`, Helvetica, "In the grid") | Export them with values from `brand-guide/visual-identity.md` and the caption in the user's language |
 
 ## When the cover is made
+
+If the background will determine contrast or how the subject is cut out, settle the dominant color or background with the user before preparing variants. When adapting the example HTML, point its stylesheet link at the configured fonts and map the kit tokens before taking snapshots.
 
 By default the cover is designed after the video exists: when the creator has already recorded the take and the material used in the edit (camera take, b-roll, photos) is in the piece's `source/`. The reason is that the cover then comes from those same assets, not from similar material or an earlier piece, so it promises what the video shows. If the user asks for a cover and the video is not recorded yet or the assets are not in the piece, say so and propose waiting; when the user or the workspace instructions prefer another order (a cover from a photo taken for it, for example), follow it. A visual video (no camera take) has no photo of the creator: its cover comes from its own material, the hook's screen once it is built or a composition with its elements (in a news piece, the logos of the companies involved, the dates and the figures of the video), and the creator's presence, when it fits the concept, is the brand's illustrated character if `visual-identity.md` defines one.
 

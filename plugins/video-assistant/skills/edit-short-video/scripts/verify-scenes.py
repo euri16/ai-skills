@@ -38,6 +38,8 @@ With voice (<audio id="voice" src="voice.wav">), the voice sets the timing:
 import json, math, os, re, sys
 from html.parser import HTMLParser
 
+from edit_workspace import workspace
+
 FPS = 30
 CPS = 22.0                         # default reading ceiling in characters per second (--cps)
 READ_BASE, READ_WORD = 0.5, 0.25   # reading time: 0.5 s plus 0.25 s per word read
@@ -198,7 +200,7 @@ if voice is None:
         rows.append(f"{s['label']}: {words} words, {chars} characters, needs {low:.2f} s, has {own:.2f} s, {verdict}")
 else:
     mode = "with voice"
-    cut_path = os.path.join(project, "cut.json")
+    cut_path = os.path.join(project, workspace.name("cut.json"))
     if not os.path.exists(cut_path):
         stop("the composition has <audio id=\"voice\"> and there is no cut.json in the project (build-cut.py single --voice-only)")
     cut = json.load(open(cut_path))

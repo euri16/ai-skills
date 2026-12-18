@@ -9,6 +9,8 @@ percentage of takes that move more than 50 ms and the maximum, in ms. Run it bef
 change that worsens these figures or moves the edges in the original audio does not go in.
 """
 import json, os, subprocess, sys
+import video_context as workspace
+
 if len(sys.argv) < 3: sys.exit(__doc__)
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -43,7 +45,7 @@ def degrade(y, cond, voice0, voice1):
 
 CONDS = ("noise", "low+noise", "click+breath", "breath-after")
 moves = {c: ([], []) for c in CONDS}
-takes = [x for x in json.load(open(os.path.join(adir, "takes.json"))) if x["words"]]
+takes = [x for x in json.load(open(os.path.join(adir, workspace.name("takes.json")))) if x["words"]]
 for x in takes:
     a = max(0, x["start"] - 0.3)
     y0 = audio(os.path.join(rec, x["file"]), a, x["end"] + 0.3)

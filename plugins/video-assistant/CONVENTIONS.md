@@ -4,6 +4,46 @@ The skills of the video-assistant plugin assume the agent runs inside a **worksp
 
 None of these files is mandatory. A skill reads what exists, skips what does not and says so. The more of the brand you write down, the less you have to repeat in every conversation.
 
+## Workspace overrides
+
+Read `video-assistant.json` in the workspace root before using any skill. Run scripts there or set `WORKSPACE_ROOT` to its absolute path. Omitted keys keep the defaults below. Install `analyze-video` alongside other skills for the shared Python and shell reader. Standalone editing and cover tools retain their defaults without it. Review launchers before running them. Never store secrets here.
+
+```json
+{
+  "paths": {
+    "brand": "brand", "fonts": "brand/kit/fonts.css", "tokens": "brand/kit/tokens.css",
+    "logo": "brand/kit/logo", "voice": "brand/voice.md", "motion": "brand/movement.md",
+    "ideation": "brand/ideas.md", "editorial": "guides", "review": "operations/review.md",
+    "hooks": "guides/openings.md", "concepts": "guides/concepts.md",
+    "research": "operations/sources.md", "integration": "operations/video.md",
+    "workMedia": "/mnt/media", "bufferRegistry": "operations/buffer-media.json",
+    "pieceResearch": "notes/research.md"
+  },
+  "names": {
+    "piece.md": "record.md", "script.md": "draft.md", "source": "originals",
+    "edit": "post", "takes": "attempts", "sentences.json": "lines.json",
+    "-archive.mp4": "-backup.mp4", "inventory.md": "catalog.md"
+  },
+  "fields": {
+    "Status": "State", "Schedule": "Publish at", "approved": "ready",
+    "For recording": "Recording notes", "Speaker": "Presenter"
+  },
+  "fillerPhrases": ["remember to subscribe"],
+  "tokens": {"--font-display": "--font-title", "--font-text": "--font-body",
+             "--bg-rgb": [24, 30, 42], "--accent-rgb": [231, 109, 52]},
+  "commands": {
+    "transcribe": "transcribe {audio} --words --format json --language {language} --prompt {prompt}",
+    "chrome": "scripts/chrome", "hyperframes": "scripts/hyperframes",
+    "matte": "scripts/matte {video} --out {masks}", "music": "scripts/music"
+  }
+}
+```
+
+- **paths** locates resources from the root. Read the relevant guides, including integration instructions, before planning. A specific file wins over its parent folder. `hooks` replaces `editorial/hook-references.md`. Optional `concepts` and `integration` point to reference material and operating instructions. `workMedia` is an optional scratch folder. `tokens` replaces the template’s example CSS. `pieceResearch` is relative to each piece (default `research.md`). Keep `bufferRegistry` (default `.buffer-state/media.json`) out of git. `BUFFER_STATE_DIR` overrides it with that directory’s `media.json`.
+- **names** replaces individual workspace folder or file names everywhere in the layout, including examples in references. Use `cover-` for the cover prefix and `-archive.mp4`, `-light.mp4` or `-buffer.mp4` for export suffixes. Keep plugin files, URLs, HyperFrames internals and JSON data keys unchanged. For existing projects compare schemas before writing. Convert a copy of incompatible data and verify choices, cuts and approvals against the originals.
+- **fields** replaces record labels, section names and status words literally, including `Caption`, `Buffer`, `Source` and `Hook`. Use English keys from the script template (including `For recording` and `Speaker`) for script pages. Map `open`, `none`, `Round`, `chosen` and `Chosen hook` for spoken cues and hook choices. `fillerPhrases` extends the transcription filter with literal phrases. **tokens** maps CSS roles to local custom properties or RGB triples for `--bg-rgb` and `--accent-rgb`. Link the kit stylesheets and alias the roles in compositions.
+- **commands** replaces the corresponding example commands. Use a single executable for Chrome and a CLI prefix for HyperFrames. Executables containing a slash resolve from the root. Quote paths with spaces inside CLI prefixes. Use a wrapper for shell logic. Environment overrides win. The transcription command prints Whisper JSON and the matte command writes numbered masks. The agent runs music and other optional tools as documented by the workspace.
+
 ## Layout
 
 ```
@@ -21,6 +61,7 @@ brand-guide/
 editorial/
   pillars.md              content pillars
   <channel>.md            one guide per channel (instagram.md, linkedin.md, ...)
+  concepts.md             optional concepts for scripts (paths.concepts)
   hook-references.md      hooks from creators the user likes, analyzed (recommend-video-hook)
   series/<series>/series.md   plan of a recurring series (intro, cover composition)
 operations/
@@ -74,13 +115,13 @@ social/YYYY-MM-DD-slug/
   export/<slug>-<channel>.mp4   the deliverables; for a carousel, 01.jpg…
 ```
 
-`piece.md` has a header (`- Status:`, `- Time zone: <IANA zone>`, `- Source:` linking `script.md`, `- Hook: <code> <template name>: "<line>"`) and one section per channel, plus `## Edit`, `## Audio` and `## Cover` sections that the edit, sound and cover skills fill. Scripts read and write these fields, so their names are fixed: `- Status:` (`draft`, `approved`, `scheduled (YYYY-MM-DD HH:MM, <zone>).`, `published (YYYY-MM-DD).`, `error in Buffer (YYYY-MM-DD): <message>`), `- Schedule: YYYY-MM-DD HH:MM` (publishing right away writes the real time here), `Caption:` followed by the text in a code block, `- Title:`, `- Privacy:` and `- Category: <id>` (YouTube), `- AI: yes` when the content is AI-generated (in the header for every channel, or in one channel's section), `- Link:` and `- Buffer:`. `schedule-social-piece` documents each one.
+`piece.md` has a header (`- Status:`, `- Time zone: <IANA zone>`, `- Source:` linking `script.md`, `- Hook: <code> <template name>: "<line>"`) and one section per channel, plus `## Edit`, `## Audio` and `## Cover` sections that the edit, sound and cover skills fill. Scripts read and write these fields, so these are the default names: `- Status:` (`draft`, `approved`, `scheduled (YYYY-MM-DD HH:MM, <zone>).`, `published (YYYY-MM-DD).`, `error in Buffer (YYYY-MM-DD): <message>`), `- Schedule: YYYY-MM-DD HH:MM` (publishing right away writes the real time here), `Caption:` followed by the text in a code block, `- Title:`, `- Privacy:` and `- Category: <id>` (YouTube), `- AI: yes` when the content is AI-generated (in the header for every channel, or in one channel's section), `- Link:` and `- Buffer:`. `schedule-social-piece` documents each one.
 
 The date is the day the piece starts. The slug describes the piece, not the channel. Camera originals in `source/` are never modified: every render starts from them.
 
 ## Language
 
-Skills, scripts and file names are in English. What the user reads (chat, questions, proposals, pages) is written in the user's language, or in the one the workspace instructions (`AGENTS.md`, `CLAUDE.md`) set. Content (scripts, captions, on-screen text) is written in the language of the piece.
+The default file names are in English. What the user reads (chat, questions, proposals, pages) is written in the user's language, or in the one the workspace instructions (`AGENTS.md`, `CLAUDE.md`) set. Content (scripts, captions, on-screen text) is written in the language of the piece.
 
 ## Approvals
 

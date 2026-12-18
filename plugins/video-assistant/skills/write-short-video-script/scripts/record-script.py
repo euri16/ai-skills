@@ -26,7 +26,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from script_pages import fill, load_labels, parse_script, plain, read, render_page, script_json  # noqa: E402
+from script_pages import workspace, fill, load_labels, parse_script, plain, read, render_page, script_json  # noqa: E402
 
 
 def from_script(path):
@@ -40,6 +40,7 @@ def from_script(path):
 
 def from_sentences(path, labels):
     rows = json.loads(read(path))
+    workspace.check_choices(rows, "recording")
     title = os.path.basename(os.path.abspath(os.path.join(os.path.dirname(path), "../..")))
     clips = []
     for i, r in enumerate(rows, 1):
@@ -50,7 +51,7 @@ def from_sentences(path, labels):
             notes.append(fill(labels["hold_note"], seconds=r["hold"]))
         if r.get("end_gesture") is True:
             notes.append(labels["end_gesture_note"])
-        clips.append({"clip": str(r.get("clip") or f"{i:02d}"), "part": str(r.get("part") or ""),
+        clips.append({"speaker": str(r.get("speaker") or ""), "clip": str(r.get("clip") or f"{i:02d}"), "part": str(r.get("part") or ""),
                       "sentence": plain(str(r.get("sentence") or "")), "how": " ".join(notes),
                       "open": str(r.get("intonation") or "").lower() == "open"})
     return title, [], [c for c in clips if c["sentence"]]
@@ -64,13 +65,13 @@ def main():
 
     source = os.path.abspath(args.source)
     if os.path.isdir(source):
-        script_path, default_out = os.path.join(source, "script.md"), os.path.join(source, "edit", "script")
+        script_path, default_out = os.path.join(source, workspace.name("script.md")), os.path.join(source, workspace.name("edit"), workspace.name("script"))
         if not os.path.isfile(script_path):
-            sys.exit(f"{source} has no script.md")
+            sys.exit(f"{source} has no {workspace.name('script.md')}")
     elif source.endswith(".json"):
-        script_path, default_out = None, os.path.join(os.path.dirname(os.path.dirname(source)), "script")
+        script_path, default_out = None, os.path.join(os.path.dirname(os.path.dirname(source)), workspace.name("script"))
     else:
-        script_path, default_out = source, os.path.join(os.path.dirname(source), "edit", "script")
+        script_path, default_out = source, os.path.join(os.path.dirname(source), workspace.name("edit"), workspace.name("script"))
     out_dir = os.path.abspath(args.output) if args.output else default_out
     os.makedirs(out_dir, exist_ok=True)
     labels = load_labels(out_dir)
@@ -80,7 +81,7 @@ def main():
     render_page("record-script.html",
                 {"TITLE": html.escape(title), "TOTAL_CLIPS": str(len(clips)).zfill(2),
                  "DATA_JSON": script_json({"title": title, "slug": slug, "notes": notes, "clips": clips})},
-                labels, os.path.join(out_dir, "record-script.html"))
+                labels, os.path.join(out_dir, workspace.name("record-script.html")))
 
 
 if __name__ == "__main__":

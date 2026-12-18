@@ -345,7 +345,7 @@
     if (state === "error") {
       errorBannerMsg.textContent = text;
       errorBanner.classList.add("is-visible");
-    } else if (failed.size === 0) {
+    } else if (!restoreFailed && failed.size === 0) {
       errorBanner.classList.remove("is-visible");
     }
   }
@@ -380,7 +380,10 @@
 
   // One request per moment at a time: a click made while one is in flight waits and goes after it, so the last choice
   // is the one on disk, and "Saved" only shows the server's confirmation of that same choice
+  const touched = new Set();
+  let restoreFailed = false;
   async function saveChoice(clip, choice) {
+    touched.add(clip);
     if (!live) return;
     failed.delete(clip);
     setSectionStatus(clip, "saving", L.saving);
@@ -424,6 +427,7 @@
   }
 
   function retryFailed() {
+    if (restoreFailed) restoreChoices();
     [...failed.entries()].forEach(([clip, info]) => saveChoice(clip, info.choice));
   }
 
@@ -450,7 +454,8 @@
 
   // Served by serve-choice-page.py: restore what was already chosen
   upd();
-  if (live) {
+  function restoreChoices() {
+    restoreFailed = false;
     fetch("state", { cache: "no-store" })
       .then(r => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -459,6 +464,7 @@
       .then(state => {
         let restored = 0;
         for (const [clip, v] of Object.entries(state)) {
+          if (touched.has(clip)) continue;
           const i = document.querySelector(`input[name="c${CSS.escape(clip)}"][value="${CSS.escape(v)}"]`);
           if (i) {
             i.checked = true;
@@ -467,9 +473,16 @@
           }
         }
         upd();
+        if (failed.size || inflight.size) return;
         setGlobalStatus(restored > 0 ? "saved" : "idle", restored > 0 ? fill(L.restored, { count: restored }) : L.autosave);
       })
-      .catch(() => setGlobalStatus("error", L.not_saved_copy));
+      .catch(() => {
+        restoreFailed = true;
+        setGlobalStatus("error", L.not_saved_copy, true);
+      });
+  }
+  if (live) {
+    restoreChoices();
   } else {
     setGlobalStatus("offline", L.offline);
   }

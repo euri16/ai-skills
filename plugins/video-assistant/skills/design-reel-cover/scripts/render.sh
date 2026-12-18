@@ -11,6 +11,10 @@ usage="Usage: render.sh <file.html> <output.png> [width] [height] [query]"
 case "${1:-}" in -h|--help) echo "$usage"; exit 0;; esac
 [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }
 html="$1"; out="$2"; w="${3:-1080}"; h="${4:-1920}"; q="${5:-}"
+context="$(dirname "$0")/../../analyze-video/scripts/video_context.py"
+if [ -f "$context" ] && command -v python3 >/dev/null; then
+  CHROME_BIN="${CHROME_BIN:-$(python3 "$context" chrome)}"
+fi
 find_chrome() {
   if [ -n "${CHROME_BIN:-}" ]; then echo "$CHROME_BIN"; return; fi
   mac="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
@@ -32,7 +36,9 @@ url="file://$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.a
 mkdir -p "$(dirname "$out")"
 outabs="$(cd "$(dirname "$out")" && pwd)/$(basename "$out")"
 rm -f "$outabs"                                    # so an old render does not count as this one
-"$chrome" $nosandbox --headless=new --disable-gpu --allow-file-access-from-files --hide-scrollbars \
+profile=$(mktemp -d)
+trap 'rm -rf "$profile"' EXIT
+"$chrome" $nosandbox --user-data-dir="$profile" --headless=new --disable-gpu --allow-file-access-from-files --hide-scrollbars \
   --force-device-scale-factor=1 --window-size="$w,$h" --virtual-time-budget=6000 \
   --screenshot="$outabs" "$url" >/dev/null 2>&1 || true
 [ -s "$outabs" ] || { echo "render failed: Chrome did not write $outabs (from $abs)" >&2; exit 1; }
