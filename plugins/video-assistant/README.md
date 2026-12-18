@@ -17,6 +17,15 @@ Make short vertical videos from an idea or a recording. Review the script, takes
 | [schedule-social-piece](skills/schedule-social-piece) | Checks approved exports and schedules them in Buffer. |
 | [buffer-api](skills/buffer-api) | Manages Buffer posts and media from the command line. |
 
+## Guides
+
+Follow the four-part series on euryperez.io, also available in [Spanish](https://euryperez.io/guias/video-assistant/).
+
+- **Part 1 of 4:** [Install the plugin and write your first script](https://euryperez.io/en/guides/video-assistant/)
+- **Part 2 of 4:** [Analyze your recording and pick the best takes](https://euryperez.io/en/guides/video-assistant-crudo/)
+- **Part 3 of 4:** [Edit, add sound, and export your video](https://euryperez.io/en/guides/video-assistant-edicion/)
+- **Part 4 of 4:** [Design the cover, write captions, and schedule in Buffer](https://euryperez.io/en/guides/video-assistant-publicar/)
+
 ## Install with your agent
 
 Copy this prompt into an agent working at the repository root. [Qwen Code](https://github.com/QwenLM/qwen-code/blob/main/docs/users/extension/introduction.md) installs the plugin as a project extension.
