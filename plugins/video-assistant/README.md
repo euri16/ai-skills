@@ -19,14 +19,14 @@ Make short vertical videos from an idea or a recording. Review the script, takes
 
 ## Install with your agent
 
-Copy this prompt into an agent working at the repository root.
+Copy this prompt into an agent working at the repository root. [Qwen Code](https://github.com/QwenLM/qwen-code/blob/main/docs/users/extension/introduction.md) installs the plugin as a project extension.
 
 ```text
 Install video-assistant@euryperez-io for the agents I use here. Skip existing
 installs and registered marketplaces. Merge settings without replacing other
 entries. Preserve existing user preferences and flag duplicate local skills.
 
-Claude Code and Qwen via claude-qwen share one installation:
+Claude Code:
   claude plugin marketplace add euryperez-io/ai-skills
   claude plugin install video-assistant@euryperez-io
 For a new install intended only for this repo, turn off the user default:
@@ -46,7 +46,12 @@ Merge into .codex/config.toml:
   [plugins."video-assistant@euryperez-io"]
   enabled = true
 
-Gemini via Antigravity (agy): use the euryperez-io/ai-skills marketplace
+Qwen Code (run from this repository):
+  qwen extensions install https://github.com/euryperez-io/ai-skills:video-assistant --scope project
+If already installed but disabled here:
+  qwen extensions enable video-assistant --scope=workspace
+
+Antigravity (agy): use the euryperez-io/ai-skills marketplace
 checkout, cloning it separately if needed. From that checkout run:
   agy plugin install ./plugins/video-assistant
 Activation affects every repo for this user. Confirm that scope first:
