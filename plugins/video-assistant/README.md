@@ -1,35 +1,125 @@
 # Video Assistant
 
-Turns an agent into an assistant for short vertical videos (Reels, TikTok, Shorts, LinkedIn), from research and script to the edited MP4, its cover, its caption and its schedule.
+Make short vertical videos from an idea or a recording. Review the script, takes, sound and edit before rendering. Publishing requires explicit approval.
 
-The agent can't watch a video or hear a sound. These skills give it eyes and ears with local tools (a transcript with word timings, contact sheets of frames, measured audio levels), let scripts do the heavy lifting, and stop at every decision that needs taste so a human approves it.
+| Skill | What it does |
+|---|---|
+| [check-setup](skills/check-setup) | Checks tools, encoders and credentials by skill. |
+| [research-content-topic](skills/research-content-topic) | Verifies claims and proposes an angle. |
+| [recommend-video-hook](skills/recommend-video-hook) | Scores opening lines and recommends one. |
+| [write-short-video-script](skills/write-short-video-script) | Drafts a script and builds review and recording pages for one or more speakers. |
+| [analyze-video](skills/analyze-video) | Transcribes footage, previews frames and lets you choose takes. |
+| [edit-short-video](skills/edit-short-video) | Edits footage or builds a visual video in HyperFrames, renders and checks the MP4. |
+| [generate-ai-images](skills/generate-ai-images) | Creates or edits supporting images with Codex. |
+| [find-video-audio](skills/find-video-audio) | Finds music and effects, records licenses and builds a listening page. |
+| [design-reel-cover](skills/design-reel-cover) | Designs a cover and checks the profile crop. |
+| [write-caption](skills/write-caption) | Writes a caption for each platform. |
+| [schedule-social-piece](skills/schedule-social-piece) | Checks approved exports and schedules them in Buffer. |
+| [buffer-api](skills/buffer-api) | Manages Buffer posts and media from the command line. |
 
-Install it from the [`euryperez-io` marketplace](../../README.md#install), then run the `check-setup` skill to see what your computer still needs.
+## Install with your agent
 
-| Stage | Skill | What it does |
+Copy this prompt into an agent working at the repository root.
+
+```text
+Install video-assistant@euryperez-io for the agents I use here. Skip existing
+installs and registered marketplaces. Merge settings without replacing other
+entries. Preserve existing user preferences and flag duplicate local skills.
+
+Claude Code and Qwen via claude-qwen share one installation:
+  claude plugin marketplace add euryperez-io/ai-skills
+  claude plugin install video-assistant@euryperez-io
+For a new install intended only for this repo, turn off the user default:
+  claude plugin disable --scope user video-assistant@euryperez-io
+Merge into .claude/settings.json:
+{
+  "extraKnownMarketplaces": {
+    "euryperez-io": {"source": {"source": "github", "repo": "euryperez-io/ai-skills"}}
+  },
+  "enabledPlugins": {"video-assistant@euryperez-io": true}
+}
+
+Codex:
+  codex plugin marketplace add euryperez-io/ai-skills
+  codex plugin add video-assistant@euryperez-io
+Merge into .codex/config.toml:
+  [plugins."video-assistant@euryperez-io"]
+  enabled = true
+
+Gemini via Antigravity (agy): use the euryperez-io/ai-skills marketplace
+checkout, cloning it separately if needed. From that checkout run:
+  agy plugin install ./plugins/video-assistant
+Activation affects every repo for this user. Confirm that scope first:
+  agy plugin enable video-assistant
+
+Back in this repo, inspect its guides, brand kit, sample pieces and tools.
+Create or update video-assistant.json at the root with only verified overrides
+(use {} if none). Keep existing names and files. Never store secrets.
+Reload or start a fresh session, verify all 12 skills and run check-setup.
+Report missing tools and any steps you could not verify.
+```
+
+## Workspace configuration (video-assistant.json)
+
+Put optional `video-assistant.json` at the workspace root. Run scripts there or set `WORKSPACE_ROOT`. Missing keys keep their defaults. This example uses all six fields.
+
+```json
+{
+  "paths": {"voice": "guides/voice.md", "tokens": "kit/colors.css"},
+  "names": {"piece.md": "record.md", "edit": "post"},
+  "fields": {"Status": "State", "approved": "ready"},
+  "tokens": {"--font-display": "--font-title", "--accent-rgb": [24, 82, 160]},
+  "commands": {"matte": "scripts/matte {video} --out {masks}"},
+  "fillerPhrases": ["thanks for watching"]
+}
+```
+
+### paths
+
+Paths start at the workspace root unless noted. Explicit files override folder defaults.
+
+| Key | Default |
+|---|---|
+| `brand` | `brand-guide/` |
+| `fonts`, `logo` | Under `brand` at `assets/fonts/fonts.css`, `assets/logo/` |
+| `voice`, `motion`, `ideation` | Under `brand` at `voice-and-humor.md`, `motion.md`, `visual-ideation.md` |
+| `tokens` | Visual template's `assets/brand.css` |
+| `editorial` | `editorial/` |
+| `hooks`, `concepts` | Under `editorial` at `hook-references.md`, `concepts.md` |
+| `research`, `review` | `operations/research-policy.md`, `operations/review-and-approval.md` |
+| `pieceResearch` | `research.md` relative to each piece |
+| `bufferRegistry` | `.buffer-state/media.json` (keep out of Git) |
+| `integration`, `workMedia` | Unset. Optional tool guide and scratch directory. |
+
+### names and fields
+
+Both default to the key itself. Use exact English keys.
+
+- **names** maps any single file or folder in the [workspace layout](CONVENTIONS.md#layout) or [piece folder](CONVENTIONS.md#a-piece-folder). Examples include `social`, `media`, `inventory.md`, `piece.md`, `script.md`, `source`, `edit`, `takes`, `space-map.png`, `space-map.md`, `slides` and `export`. Also accepts `cover-`, `-archive.mp4`, `-light.mp4` and `-buffer.mp4`. No slashes. Internal JSON keys stay unchanged.
+- **fields** maps visible labels and values. Channel headings stay unchanged.
+
+| Area | Default field keys |
+|---|---|
+| Piece | Status, Date, Time zone, Schedule, Caption, Title, Privacy, Category, Buffer, Link, AI, Source |
+| States | approved, scheduled, published, error in Buffer, yes |
+| Script | Agreed plan, Concept, Hook, Spoken script, For recording, Unified script, Speaker, Who, Say, Voice-over, Voice over, On screen, Sound, Words, Total words |
+| Hooks and cues | Template, Type, Hook type, Spoken line, Line, Second line, Second sentence, First frame, Frame 0, On-screen text, On screen text, Delivery, Why this one, Why not, Chosen hook, Round, chosen, open, none |
+
+### tokens, commands and fillerPhrases
+
+**tokens** defaults to no aliases. Map CSS roles to your custom properties. The template uses `--font-display`, `--font-text`, `--font-mono`, `--bg`, `--accent`, `--text`, `--ink`, `--light`, `--mid`, `--code-bg` and `--on-accent`. Both `--bg-rgb` and `--accent-rgb` also accept three integers from 0 to 255.
+
+**commands** defaults to no overrides. Review launchers first. Environment variables take precedence. Executables containing a slash resolve from the root. Quote paths with spaces in command strings.
+
+| Key | Default | Override |
 |---|---|---|
-| Setup | [`check-setup`](skills/check-setup) | Checks the tools, encoders and keys the skills need and says, per skill, what is ready and how to install the rest |
-| Research | [`research-content-topic`](skills/research-content-topic) | Turns an idea into a thesis, an angle and verified claims |
-| Script | [`recommend-video-hook`](skills/recommend-video-hook) | Writes 10 hooks with proven templates in a table, scores them, recommends one |
-| Script | [`write-short-video-script`](skills/write-short-video-script) | Plan approved first, then the script and its beat map, for a talking head or a visual video, with pages to compare the hook against the whole script and to record it clip by clip |
-| Footage | [`analyze-video`](skills/analyze-video) | Local transcription, cut detection, contact sheets, exact audited cuts and a page to choose the best take of each sentence |
-| Edit | [`edit-short-video`](skills/edit-short-video) | Edits a talking-head recording or builds a visual video with no camera take: proposal in text, HyperFrames composition, render and quality control |
-| B-roll | [`generate-ai-images`](skills/generate-ai-images) | Generates the images the footage does not have, with Codex |
-| Sound | [`find-video-audio`](skills/find-video-audio) | Music and SFX with known licenses (CC0, CC BY, Pixabay's), interface sounds, seamless beds on whole bars and a page to choose them by ear |
-| Cover | [`design-reel-cover`](skills/design-reel-cover) | Reel cover from the recorded material, checked in the profile grid |
-| Caption | [`write-caption`](skills/write-caption) | Caption per platform: first line that hooks and is searchable |
-| Schedule | [`schedule-social-piece`](skills/schedule-social-piece) | Schedules the approved piece in Buffer |
-| Schedule | [`buffer-api`](skills/buffer-api) | CLI over Buffer's GraphQL API |
+| `transcribe` | Local Whisper | Use `{audio}`, `{language}`, `{prompt}`. Print Whisper JSON with word timings. |
+| `chrome` | Detect Chrome or Chromium | One executable path, without flags or embedded quotes. |
+| `hyperframes` | Verified HyperFrames version via npx | CLI prefix including any fixed arguments. |
+| `matte` | Fast on macOS, portrait elsewhere | Use both `{video}` and `{masks}` or receive them as trailing arguments. Write numbered masks. |
+| `music` | No local generator | Command supporting the [music brief](skills/find-video-audio/references/music-brief.md). |
 
-The skills ship together because they call each other: `schedule-social-piece` runs `buffer-api`'s CLI and `edit-short-video`'s compressed-audio test, and the others hand steps off to the skill of the next stage when it is there.
-
-## Your workspace
-
-Keep your existing layout with one optional file, `video-assistant.json`, at the workspace root. Start with `{"names":{"piece.md":"record.md","edit":"post"},"paths":{"voice":"brand/voice.md"}}`. See [workspace overrides](CONVENTIONS.md#workspace-overrides) for the brand kit, editorial rules, record fields and commands.
-
-The skills work inside a **workspace**, the folder your agent works in, with your brand and your pieces. [`CONVENTIONS.md`](CONVENTIONS.md) describes its layout, and [`examples/crumb-theory/`](examples/crumb-theory) is a filled-in profile of a fictional brand to copy and rewrite. Both live at the root of this plugin; each skill finds them there, two folders above its own, and reads them on GitHub when it was installed without the plugin.
-
-When a skill is invoked, its "Prerequisites" section checks what it needs from the workspace (brand files, tools, keys), tells you what is missing and how to set it up, and does nothing else until it is there.
+**fillerPhrases** defaults to `[]`. Add literal phrases to the built-in transcription filter.
 
 ## Outside accounts
 
@@ -86,12 +176,4 @@ A remote engine is only ever an optional override through an environment variabl
 
 Each skill's `SKILL.md` lists its variables in its "Prerequisites" section.
 
-## Principles
-
-- **The human approves.** Plans, takes, sounds, edits, covers, captions and changes to the project's rules are proposed and approved before anything is rendered, scheduled or written. Nothing is published without explicit approval.
-- **Scripts for the exact work, the model for judgment.** Transcription, measurement, rendering and checks run locally and deterministically; the model reads their output and proposes.
-- **No invented facts.** No anecdotes, figures or results the user did not provide or a source does not support.
-
-## Changes and license
-
-[`CHANGELOG.md`](CHANGELOG.md) lists what changed in each version. Licensed under the [Apache License 2.0](LICENSE).
+[Apache License 2.0](LICENSE)
