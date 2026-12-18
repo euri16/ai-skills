@@ -158,9 +158,23 @@ with page['ThreadingHTTPServer'](('127.0.0.1', 0), handler) as server:
 
     def test_isolated_tools(self):
         import shutil
-        for skill in ("edit-short-video", "design-reel-cover", "check-setup"):
+        for skill in ("edit-short-video", "design-reel-cover", "check-setup", "find-video-audio",
+                      "write-short-video-script"):
             shutil.copytree(SKILLS / skill, self.root / skill, ignore=shutil.ignore_patterns("__pycache__"))
         self.command(sys.executable, "edit-short-video/scripts/build-cut.py", "--help")
+        for script in ("find-video-audio/scripts/choose-sounds.py", "write-short-video-script/scripts/record-script.py",
+                       "write-short-video-script/scripts/review-script.py"):
+            self.command(sys.executable, script, "--help")
+            result = subprocess.run([sys.executable, script, "."], cwd=self.root, env=self.env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("install the analyze-video skill", result.stderr)
+        self.env["PORTRAIT_MATTE_CMD"] = "matte {video} --out {masks}"
+        self.command(sys.executable, "-c", """
+import sys
+sys.path.insert(0, "edit-short-video/scripts")
+from edit_workspace import workspace
+assert workspace.matte_args("a b", "c") == ["matte", "a b", "--out", "c"]
+""")
         self.env.pop("HYPERFRAMES_CLI", None)
         self.command("bash", "edit-short-video/scripts/verify-hyperframes.sh")
         tools = self.root / "tools"
@@ -199,6 +213,24 @@ assert shlex.split(w.command('transcribe')) == [sys.argv[2], '{audio}']
         self.assertEqual(json.loads(self.command("node", cli, "media", "list"))["registry"], "operations/uploads.json")
         self.env["BUFFER_STATE_DIR"] = "cache"
         self.assertEqual(json.loads(self.command("node", cli, "media", "list"))["registry"], "cache/media.json")
+
+    def test_timing_and_fields(self):
+        self.config(fields={"open": "Pending"})
+        self.command(sys.executable, "-c", """
+import runpy, sys
+sys.path[:0] = sys.argv[1:]
+from script_pages import is_open
+assert is_open("PENDING") and is_open("pending")
+timing = runpy.run_path(sys.argv[1] + "/build-visual.py")["timing"]
+cut = {"segments": [{"words": [{"t0": 0}, {"t0": .1}]}], "duration": 1}
+assert timing([{"word": 0}, {"word": 1}], cut) == [0, 0, 30]
+try:
+    timing([{"word": 0}, {"word": 2}], cut)
+except ValueError:
+    pass
+else:
+    raise AssertionError("Expected invalid word index to fail")
+""", EDIT, SKILLS / "write-short-video-script/scripts")
 
     def test_custom_script(self):
         self.config(fields={"For recording": "Recording notes", "Speaker": "Presenter", "Date": "Day"})

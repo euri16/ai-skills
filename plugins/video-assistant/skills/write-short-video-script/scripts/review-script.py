@@ -22,13 +22,9 @@ import html
 import json
 import os
 import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "analyze-video/scripts"))
-import video_context as workspace
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from script_pages import (fill, load_labels, parse_hooks, parse_script, render_page, script_json,  # noqa: E402
+from script_pages import (workspace, fill, load_labels, parse_hooks, parse_script, render_page, script_json,  # noqa: E402
                           write_atomic)
 
 

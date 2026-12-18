@@ -28,8 +28,7 @@ import html, json, os, re, sys
 from urllib.parse import quote
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "analyze-video/scripts"))
-import video_context as workspace
+
 
 LABELS = {
     "lang": "en",
@@ -92,6 +91,12 @@ STYLES = os.path.join(HERE, "../../analyze-video/assets/preview-base.css")
 if not os.path.isfile(STYLES):
     sys.exit("The page's styles are analyze-video's assets/preview-base.css: install the analyze-video skill of the "
              "video-assistant plugin next to this one")
+
+shared = Path(__file__).resolve().parents[2] / "analyze-video/scripts"
+if not (shared / "video_context.py").is_file():
+    sys.exit("Missing video_context.py: install the analyze-video skill next to this one")
+sys.path.insert(0, str(shared))
+import video_context as workspace
 
 def load(name, required):
     path = os.path.join(cdir, name)

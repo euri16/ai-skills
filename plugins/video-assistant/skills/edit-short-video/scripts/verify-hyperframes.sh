@@ -18,7 +18,7 @@ old=$(awk 'NR==1{print $1}' "$state")
 context="$(dirname "$0")/../../analyze-video/scripts/video_context.py"
 hf=()
 if [ -f "$context" ] && command -v python3 >/dev/null; then
-  args=$(python3 "$context" hyperframes) || exit 2
+  args=$(python3 "$context" hyperframes) || exit 1
   if [ -n "$args" ]; then
     while IFS= read -r arg; do hf+=("$arg"); done <<< "$args"
   fi

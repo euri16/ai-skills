@@ -140,7 +140,7 @@ class Handler(SimpleHTTPRequestHandler):
             return
         main_css = rel == "fonts.css"
         if main_css and workspace.FILE.exists():
-            rel = workspace.fonts().name
+            rel = workspace.fonts().resolve().name
         target = os.path.realpath(os.path.join(self._fonts_dir, rel))
         if os.path.commonpath([self._fonts_dir, target]) != self._fonts_dir or not os.path.isfile(target):
             self.send_error(404)

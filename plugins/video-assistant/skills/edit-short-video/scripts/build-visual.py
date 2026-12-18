@@ -23,7 +23,9 @@ def timing(scenes, cut):
         indexes = [s["word"] for s in scenes]
         if indexes[0] != 0 or indexes != sorted(set(indexes)):
             raise ValueError("Scene word indexes must increase from zero")
-        return [0] + [round((words[i]["t0"] - .3) * 30) for i in indexes[1:]] + [round(cut["duration"] * 30)]
+        if indexes[-1] >= len(words):
+            raise ValueError("Scene word index exceeds the cut's word range")
+        return [0] + [max(0, round((words[i]["t0"] - .3) * 30)) for i in indexes[1:]] + [round(cut["duration"] * 30)]
     frames = [0]
     for i, scene in enumerate(scenes):
         text = scene["text"]

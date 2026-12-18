@@ -18,8 +18,19 @@ import re
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "analyze-video/scripts"))
-import video_context as workspace
+shared = Path(__file__).resolve().parents[2] / "analyze-video/scripts"
+if (shared / "video_context.py").is_file():
+    sys.path.insert(0, str(shared))
+    import video_context as workspace
+elif "-h" in sys.argv or "--help" in sys.argv:
+    class HelpDefaults:
+        @staticmethod
+        def field(key):
+            return key
+
+    workspace = HelpDefaults()
+else:
+    sys.exit("Missing video_context.py: install the analyze-video skill next to this one")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STYLES = os.path.join(HERE, "../../analyze-video/assets/preview-base.css")
@@ -334,7 +345,7 @@ def table(text):
 
 
 def is_open(how):
-    return bool(re.search(OPEN_WORDS, (how or "").lower()))
+    return bool(re.search(OPEN_WORDS, how or "", re.I))
 
 
 def hook_line(value):

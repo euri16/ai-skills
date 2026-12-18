@@ -16,7 +16,9 @@ case "${1:-}" in -h|--help) echo "$usage"; exit 0;; esac
 here="$(cd "$(dirname "$0")" && pwd)"
 out="$1"; shift
 context="$(dirname "$0")/../../analyze-video/scripts/video_context.py"
-fonts_css="${BRAND_DIR:-$PWD/brand-guide}/assets/fonts/fonts.css"
+brand_dir="${BRAND_DIR:-$PWD/brand-guide}"
+[[ "$brand_dir" = /* ]] || brand_dir="$PWD/$brand_dir"
+fonts_css="$brand_dir/assets/fonts/fonts.css"
 if [ -f "$context" ] && command -v python3 >/dev/null; then
   fonts_css=$(python3 "$context" fonts)
 fi

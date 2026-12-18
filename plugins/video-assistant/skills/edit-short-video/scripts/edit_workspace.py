@@ -28,7 +28,15 @@ else:
             return ""
 
         def matte_args(self, video, masks):
-            return shlex.split(os.environ["PORTRAIT_MATTE_CMD"]) + [video, masks]
+            cmd = os.getenv("PORTRAIT_MATTE_CMD")
+            if not cmd:
+                return []
+            args = shlex.split(cmd)
+            if "{video}" not in args and "{masks}" not in args:
+                return args + [video, masks]
+            if "{video}" not in args or "{masks}" not in args:
+                raise ValueError("matte needs both {video} and {masks}")
+            return [{"{video}": video, "{masks}": masks}.get(arg, arg) for arg in args]
 
         def check_choices(self, rows, kind):
             if not isinstance(rows, list) or any(not isinstance(r, dict) or
