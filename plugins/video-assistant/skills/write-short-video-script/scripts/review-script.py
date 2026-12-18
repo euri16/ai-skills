@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""Page to compare and change the hook next to the whole script, on a phone or a computer.
+
+Usage: python3 review-script.py <piece_dir> [output_dir] [--record-link record-script.html]
+
+Reads <piece_dir>/script.md and, when it exists, <piece_dir>/hooks.md (every round of alternatives). Writes in
+<output_dir> (by default <piece_dir>/edit/script/):
+- script-state.json, the state file of serve-choice-page.py: [{"clip": "hook", "favorite": <hook in the script>,
+  "chosen": <hook picked on the page>, "hooks": {<id>: {"line", "second", "template", "on_screen_text",
+  "delivery"}}}]. A choice saved earlier is kept when that hook still exists.
+- review-script.html, which inlines analyze-video's assets/preview-base.css (the analyze-video skill must be installed
+  next to this one). --record-link adds a button to the recording page in the same folder.
+
+The page shows the chosen hook as it is in script.md, every alternative of hooks.md by round (sorted as written or by
+score) and the whole script (unified, voice only, for recording, concept) with the hook being looked at. Serve it with
+  python3 <skills>/analyze-video/scripts/serve-choice-page.py <output_dir> 8769 script-state.json review-script.html
+and each pick is saved as "chosen" in script-state.json; opened as a file, "Copy choice" copies it for the chat. The
+same server shows record-script.html. Texts and languages: see script_pages.py.
+"""
+import argparse
+import html
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from script_pages import (fill, load_labels, parse_hooks, parse_script, render_page, script_json,  # noqa: E402
+                          write_atomic)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Builds the page to review the script and choose its hook.")
+    parser.add_argument("piece", help="Folder of the piece, with script.md and optionally hooks.md")
+    parser.add_argument("output", nargs="?", default="", help="Output folder (by default <piece>/edit/script)")
+    parser.add_argument("--record-link", default="", help="Link to the recording page shown in the top bar")
+    args = parser.parse_args()
+
+    piece = os.path.abspath(args.piece)
+    script_path = os.path.join(piece, "script.md")
+    if not os.path.isfile(script_path):
+        sys.exit(f"{piece} has no script.md")
+    out_dir = os.path.abspath(args.output) if args.output else os.path.join(piece, "edit", "script")
+    os.makedirs(out_dir, exist_ok=True)
+    labels = load_labels(out_dir)
+
+    script = parse_script(script_path)
+    chosen_in_hooks, rounds, hooks = parse_hooks(os.path.join(piece, "hooks.md"), labels)
+
+    # The hook of the script: hooks.md's status line, the agreed plan, or else the recommended one
+    original = chosen_in_hooks or script["hook_id_hint"]
+    if not original and hooks:
+        original = next((h["id"] for h in hooks if h["recommended"]), hooks[0]["id"])
+    current = script["hook"]
+    if not hooks and current["line"]:
+        current["id"] = original or "1"
+        hooks = [dict(current, round_id="", round_title="", recommended=False, lever="", score="", score_num=0, why="")]
+        original = current["id"]
+    elif current["line"]:
+        # The script may have polished the chosen hook after hooks.md: the page shows it as it is in script.md
+        for h in hooks:
+            if h["id"] == original:
+                h.update(line=current["line"], second=current["second"])
+                h.update({k: current[k] for k in ("template", "frame0", "on_screen_text", "delivery") if current[k]})
+
+    state_path = os.path.join(out_dir, "script-state.json")
+    previous = ""
+    if os.path.isfile(state_path):
+        try:
+            with open(state_path, encoding="utf-8") as fh:
+                for row in json.load(fh):
+                    if row.get("clip") == "hook" and row.get("chosen"):
+                        previous = str(row["chosen"])
+        except (OSError, ValueError, AttributeError, TypeError):
+            pass
+    chosen = previous if any(h["id"] == previous for h in hooks) else original
+
+    state = [{"clip": "hook", "favorite": original, "chosen": chosen,
+              "hooks": {h["id"]: {k: h.get(k, "") for k in ("line", "second", "template", "on_screen_text", "delivery")}
+                        for h in hooks}}]
+    write_atomic(state_path, json.dumps(state, ensure_ascii=False, indent=1) + "\n")
+
+    data = {"title": script["title"], "status": script["status"], "date": script["date"], "original_id": original,
+            "chosen_id": chosen, "current_hook": current, "rounds": rounds, "hooks": hooks,
+            "concept": script["concept"], "spoken": script["spoken"], "words": script["words"],
+            "clips": script["clips"], "unified_intro": script["unified_intro"], "beats": script["beats"]}
+    summary = " · ".join([x for x in (script["status"], script["words"]) if x]
+                         + [fill(labels["hooks_count"], count=len(hooks))])
+    link = (f'<a class="pv-btn pv-btn--sm" href="{html.escape(args.record_link)}">{html.escape(labels["record_mode"])}</a>'
+            if args.record_link else "")
+    render_page("review-script.html",
+                {"TITLE": html.escape(script["title"]), "SUMMARY": html.escape(summary), "RECORD_LINK": link,
+                 "DATA_JSON": script_json(data)},
+                labels, os.path.join(out_dir, "review-script.html"))
+
+
+if __name__ == "__main__":
+    main()

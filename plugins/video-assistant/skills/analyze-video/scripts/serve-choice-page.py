@@ -6,6 +6,8 @@ Usage: python3 serve-choice-page.py <dir> [port] [file.json|-] [page.html]
 - Takes (analyze-video):       serve-choice-page.py <takes_dir> 8766 sentences.json choose-takes.html
 - Sounds (find-video-audio):   serve-choice-page.py <candidates_dir> 8767 sounds.json choose-sounds.html
 - B-roll (edit-short-video):   serve-choice-page.py <broll_dir> 8768 - preview-broll.html   ("-": read only, nothing saved)
+- Script (write-short-video-script): serve-choice-page.py <edit/script> 8769 script-state.json review-script.html
+  (the same server shows record-script.html)
 Open http://localhost:<port>/: "/" redirects to the page. It listens on 127.0.0.1; $CHOICE_PAGE_HOST sets another
 address, for a user who opens the page from another device of a private network they trust (the server has no
 authentication). The JSON file is a list of rows, each with "clip" as id.

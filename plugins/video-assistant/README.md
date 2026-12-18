@@ -11,7 +11,7 @@ Install it from the [`euryperez-io` marketplace](../../README.md#install), then 
 | Setup | [`check-setup`](skills/check-setup) | Checks the tools, encoders and keys the skills need and says, per skill, what is ready and how to install the rest |
 | Research | [`research-content-topic`](skills/research-content-topic) | Turns an idea into a thesis, an angle and verified claims |
 | Script | [`recommend-video-hook`](skills/recommend-video-hook) | Writes 10 hooks with proven templates in a table, scores them, recommends one |
-| Script | [`write-short-video-script`](skills/write-short-video-script) | Plan approved first, then the script and its beat map, for a talking head or a visual video |
+| Script | [`write-short-video-script`](skills/write-short-video-script) | Plan approved first, then the script and its beat map, for a talking head or a visual video, with pages to compare the hook against the whole script and to record it clip by clip |
 | Footage | [`analyze-video`](skills/analyze-video) | Local transcription, cut detection, contact sheets, exact audited cuts and a page to choose the best take of each sentence |
 | Edit | [`edit-short-video`](skills/edit-short-video) | Edits a talking-head recording or builds a visual video with no camera take: proposal in text, HyperFrames composition, render and quality control |
 | B-roll | [`generate-ai-images`](skills/generate-ai-images) | Generates the images the footage does not have, with Codex |

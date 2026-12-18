@@ -62,6 +62,7 @@ social/YYYY-MM-DD-slug/
     analysis/takes.json   every take of a sentence-by-sentence recording, transcribed, with its language (analyze-video)
     takes/                sentence-by-sentence takes: sentences.json (a take from another clip names it in take_file), choose-takes.html
     candidates/           sounds.json, choose-sounds.html, labels.json, sfx/, music/, each file with its .license.json receipt (find-video-audio)
+    script/               review-script.html, record-script.html, script-state.json (the hook chosen on the page), labels.json (write-short-video-script)
     cuts.json             the cut list of a single-take recording; a segment may name its own file (edit-short-video)
     proposal.md           the edit proposal the user approves (edit-short-video)
     space.json            the space map input

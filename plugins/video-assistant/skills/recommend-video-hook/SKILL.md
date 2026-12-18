@@ -82,14 +82,14 @@ Ask only if the answer materially changes the hook (for example, if it is unknow
 | # | Template | What stops the scroll | Spoken line | Second line | Frame 0 | On-screen text | Score |
 |---|---|---|---|---|---|---|---|
 
-## <Hook> (N/16)
+## <number> [★] <Hook> (N/16)
 - Template (code and name, plus the formula code when one was used), what stops the scroll, spoken line, second line, first frame, on-screen text
 - Delivery, where it is paid off, proof before second 10, why this one
 
 ## Risks and verification
 ```
 
-Translate the headings and column names into the user's language. If the piece has no folder yet, the candidates stay in the chat and no folder is created for them; `hooks.md` is saved when the folder is created, by whatever creates it (`write-short-video-script`, when it is installed, does it when it delivers the script).
+Translate the headings and column names into the user's language. The review page of `write-short-video-script` (`review-script.html`) reads this file, so keep its shape: the eight columns, the number first in each card heading, a ★ after the number of each round's recommended hook (in the table and in its card), and each new round the user asks for above the earlier ones as `## Alternatives, round N: <request>`, numbered on from the previous round so every hook keeps its own number. If the piece has no folder yet, the candidates stay in the chat and no folder is created for them; `hooks.md` is saved when the folder is created, by whatever creates it (`write-short-video-script`, when it is installed, does it when it delivers the script).
 
 **Record the choice.** When the user chooses, write the hook in one line with this exact format, which other skills and the next run of this one read:
 
@@ -97,7 +97,7 @@ Translate the headings and column names into the user's language. If the piece h
 - Hook: <code> <template name>: "<spoken line>"
 ```
 
-For example, `- Hook: C4 X versus Y: "Same batter, same pan. So why is this one flat?"`. This skill writes the line at the top of `hooks.md` and, when the piece record exists, in the header of `social/<piece>/piece.md`. When the choice is made inside the plan of `write-short-video-script`, that skill writes the line in the "Hook" section of `script.md` and in `hooks.md` when it creates the piece folder. If the record does not exist yet, the skill that creates it later copies the line into its header and puts the code in the `Hook` column of `social/index.md`.
+For example, `- Hook: C4 X versus Y: "Same batter, same pan. So why is this one flat?"`. This skill writes the line at the top of `hooks.md`, followed by `- Status: chosen <number>` with the hook's number in the table, and, when the piece record exists, in the header of `social/<piece>/piece.md`. When the choice is made inside the plan of `write-short-video-script`, that skill writes the line in the "Hook" section of `script.md` and in `hooks.md` when it creates the piece folder. If the record does not exist yet, the skill that creates it later copies the line into its header and puts the code in the `Hook` column of `social/index.md`.
 
 If the user asks to evaluate an existing hook, answer just as briefly in the chat, with a one-line verdict (works, works with adjustments, change it) and the reason, and propose the corrected version as the recommended hook.
 
