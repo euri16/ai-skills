@@ -6,18 +6,23 @@ Usage: choose-takes.py <recording_dir> <analysis_dir> <output_dir> [title]
 - If <output_dir>/sentences.json does not exist, writes a draft (one row per file, all takes with voice) and uses it.
   Edit it to assign each row to its script clip, set the decided sentence and remove discarded takes;
   a list [4, 5] in "takes" joins consecutive takes (a sentence split in two with its pause). Run again.
-- Leaves a light proxy per take (<clip>-t<n>.mp4) and choose-takes.html in <output_dir>.
+- Leaves a light proxy per take (<clip>-t<n>.mp4, with its index at the start: +faststart), its first frame as a WebP
+  poster (<clip>-t<n>.webp) and choose-takes.html in <output_dir>. The page loads each poster when its card comes into
+  view and a video only when it is played, unloading the previous one: with a hundred takes, loading every video at
+  once queues them behind the browser's six connections per server and the take clicked waits for all the others.
 - If the row has "cuts" (from cuts.py), each proxy uses that exact cut; otherwise, fixed margins around the voice.
   Once a row has cuts, every one of them must have passed audit-cuts.py ("audit": "OK"): otherwise it stops and lists
   them, so a cut is never shown before it is audited.
 - A take from another clip than the row's "file" takes its file from "take_file": {"N": file}.
 - If the row has "favorite" and "reason" (from score-takes.py), marks it with a label and leaves it selected;
-  "chosen", when it already exists, takes precedence over the favorite.
+  "chosen", when it already exists, takes precedence over the favorite. "discarded" ({"Take N": reason}) is listed
+  under the row, so the user can ask for a take back.
 - Every string of the page comes from the template (../assets/choose-takes.html): the labels of each row are its
   <meta name="label-..."> tags, read through labels.py. A take keeps its key "Take N" as the value saved in
-  sentences.json and is shown with the template's word for "Take".
+  sentences.json and is shown with the template's word for "Take". The page inlines ../assets/preview-base.css, the
+  styles it shares with the sounds and b-roll pages.
 """
-import html, json, os, subprocess, sys
+import html, json, os, re, subprocess, sys
 if len(sys.argv) < 4: sys.exit(__doc__)
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -26,12 +31,15 @@ NO_VOICE = "(no voice or noise)"                       # written by takes.sh
 rec, analysis_dir, out = sys.argv[1:4]
 title = sys.argv[4] if len(sys.argv) > 4 else os.path.basename(os.path.abspath(os.path.join(out, "../..")))
 os.makedirs(out, exist_ok=True)
-takes = json.load(open(os.path.join(analysis_dir, "takes.json")))
+takes = json.load(open(os.path.join(analysis_dir, "takes.json"), encoding="utf-8"))
 T = {(x["file"], x["take"]): x for x in takes}
 def take_file(row, k):
     """File of take k of a row: the row's own, or the one "take_file" gives for that take (the takes of one sentence can
     come from several clips)."""
     return row.get("take_file", {}).get(str(k), row["file"])
+def plural(name, n):
+    """Label <name>-one or <name>-many with {count} filled in."""
+    return label(f"{name}-{'one' if n == 1 else 'many'}", count=n)
 sj = os.path.join(out, "sentences.json")
 if not os.path.exists(sj):
     rows = {}
@@ -40,45 +48,97 @@ if not os.path.exists(sj):
             rows.setdefault(x["file"], []).append(x)
     draft = [{"clip": f"{i:02d}", "part": "", "sentence": max((t["text"] for t in ts), key=[t["text"] for t in ts].count),
               "file": a, "takes": [t["take"] for t in ts]} for i, (a, ts) in enumerate(rows.items(), 1)]
-    json.dump(draft, open(sj, "w"), ensure_ascii=False, indent=1)
+    json.dump(draft, open(sj, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(f"Draft of sentences in {sj}: review clip, part, sentence and takes.")
-template = open(os.path.join(HERE, "../assets/choose-takes.html")).read()
+rows = json.load(open(sj, encoding="utf-8"))
+template = open(os.path.join(HERE, "../assets/choose-takes.html"), encoding="utf-8").read()
+styles = open(os.path.join(HERE, "../assets/preview-base.css"), encoding="utf-8").read()
 FAVORITE, NOTE = html.escape(label("favorite")), html.escape(label("note"))
-sections = []
 cj = os.path.join(out, ".proxies.json")                 # which cut each proxy has, to redo it if it changes
-cache = json.load(open(cj)) if os.path.exists(cj) else {}
+PROXY_VERSION = 2                                       # proxy format (faststart + WebP poster); a proxy in another format is redone
+cache = json.load(open(cj, encoding="utf-8")) if os.path.exists(cj) else {}
 # Gate: cuts are never shown to the user before audit-cuts.py has measured every one of them and found no problem
-pending = [f"{f['clip']} {lab}: {f.get('audit', {}).get(lab, 'not audited')}" for f in json.load(open(sj))
+pending = [f"{f['clip']} {lab}: {f.get('audit', {}).get(lab, 'not audited')}" for f in rows
            for lab in f.get("cuts", {}) if f.get("audit", {}).get(lab) != "OK"]
 if pending:
     sys.exit("Cuts not audited or with problems; run audit-cuts.py and fix them before building the page:\n  " + "\n  ".join(pending))
-for f in json.load(open(sj)):
+PLAY = '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>'
+ZOOM = ('<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
+        'stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/>'
+        '<line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>')
+sections, nav, total_takes = [], [], 0
+for f in rows:
+    clip = html.escape(str(f["clip"]))
     cards = []
     for tk in f["takes"]:
+        total_takes += 1
         ks = tk if isinstance(tk, list) else [tk]
         A = take_file(f, ks[0])
         x0, x1 = T[(A, ks[0])], T[(A, ks[-1])]
         lab = "Take " + "+".join(map(str, ks))
+        name_shown = html.escape(take_name(lab))
         # Exact cut from cuts.py: the proxy shows the take as it enters the video
         t_in, t_out = f.get("cuts", {}).get(lab) or (max(0, x0["start"] - 0.25), x1["end"] + 0.35)
         name = f"{f['clip']}-t{'+'.join(map(str, ks))}.mp4"
-        if cache.get(name) != [t_in, t_out] or not os.path.exists(os.path.join(out, name)):
-            cache[name] = [t_in, t_out]
+        mp4, webp = os.path.join(out, name), os.path.join(out, name[:-4] + ".webp")
+        prev = cache.get(name)
+        if not (isinstance(prev, dict) and prev.get("cut") == [t_in, t_out] and prev.get("v") == PROXY_VERSION) \
+                or not os.path.exists(mp4) or not os.path.exists(webp):
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{t_in:.2f}", "-to", f"{t_out:.2f}", "-i", os.path.join(rec, A),
                             "-vf", "scale=360:-2,fps=30", "-c:v", "libx264", "-crf", "26", "-preset", "veryfast",
-                            "-c:a", "aac", "-b:a", "128k", os.path.join(out, name)], check=True)
+                            "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", mp4], check=True)
+            # poster: the first frame of the proxy at its own size, so the card looks as it does with the video loaded
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", mp4, "-frames:v", "1", "-c:v", "libwebp", "-quality", "75", webp],
+                           check=True)
+            w, h = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                                            "-of", "csv=p=0", mp4], text=True).strip().split(",")
+            cache[name] = {"cut": [t_in, t_out], "v": PROXY_VERSION, "size": [int(w), int(h)]}
+        w, h = cache[name]["size"]
         text = " / ".join(T[(A, k)]["text"] for k in ks)
         fav = lab == f.get("favorite")
         mark = f.get("chosen", f.get("favorite")) == lab
-        cards.append(f'<label class="card{" fav" if fav else ""}"><video src="{name}" controls preload="metadata" playsinline></video>'
-                     f'<span><input type="radio" name="c{f["clip"]}" value="{lab}" data-label="{html.escape(take_name(lab))}"{" checked" if mark else ""}> {html.escape(take_name(lab))} · {t_out - t_in:.1f} s</span>'
-                     f'{f"<em>{FAVORITE}</em>" if fav else ""}<small>{html.escape(text)}</small></label>')
-    part = f" {html.escape(f['part'])} ·" if f.get("part") else ""
-    sections.append(f'<section data-clip="{f["clip"]}"><h2><b>{f["clip"]}</b>{part} {html.escape(f["sentence"])}</h2>'
-                    + (f'<p class="reason">{FAVORITE}: {html.escape(take_name(f["favorite"]))}, {html.escape(f.get("reason", ""))}.</p>' if f.get("favorite") else "")
-                    + (f'<p class="reason">{NOTE}: {html.escape(f["warning"])}.</p>' if f.get("warning") else "")
-                    + f'<div class="row">{"".join(cards)}</div></section>')
-json.dump(cache, open(cj, "w"))
-open(os.path.join(out, "choose-takes.html"), "w").write(
-    template.replace("{{TITLE}}", html.escape(title)).replace("{{SECTIONS}}", "\n".join(sections)))
+        dur = f"{t_out - t_in:.1f} s"
+        src = html.escape(name)
+        cards.append(
+            f'<article class="pv-card take-card{" is-selected" if mark else ""}"><div class="take-vid">'
+            f'<video data-src="{src}" data-poster="{src[:-4]}.webp" width="{w}" height="{h}" preload="none" playsinline></video>'
+            f'<button type="button" class="take-play" aria-label="{html.escape(label("play", take=take_name(lab)))}">{PLAY}</button>'
+            f'<button type="button" class="take-zoom" data-title="{clip} · {name_shown} ({dur})" '
+            f'aria-label="{html.escape(label("enlarge", take=take_name(lab)))}">{ZOOM}</button>'
+            f'<span class="take-dur">{dur}</span></div>'
+            f'<div class="take-body"><div class="pv-radio-row"><label class="pv-radio-label">'
+            f'<input type="radio" name="c{clip}" value="{html.escape(lab)}" data-label="{name_shown}"{" checked" if mark else ""}>'
+            f'<span>{name_shown}</span></label><span class="pv-chip">{dur}</span></div>'
+            + (f'<div class="take-badges"><span class="pv-badge pv-badge--fav">{FAVORITE}</span></div>' if fav else "")
+            + f'<p class="take-text">{html.escape(text)}</p></div></article>')
+    part = (f.get("part") or "").strip()
+    nav.append(f'<a class="pv-jump__item" href="#clip-{clip}" data-jump="{clip}"><span class="pv-jump__code">{clip}</span>'
+               f'<span class="pv-jump__label">{html.escape(part or f["sentence"][:24])}</span>'
+               f'<span class="pv-jump__dot" aria-hidden="true"></span></a>')
+    discarded = f.get("discarded") or {}
+    discarded_html = ""
+    if discarded:
+        items = "".join(f"<li><strong>{html.escape(take_name(str(k)) if str(k).startswith('Take') else str(k))}:</strong> "
+                        f"{html.escape(str(v))}</li>" for k, v in discarded.items())
+        discarded_html = (f'<details class="take-discarded"><summary>{html.escape(plural("discarded", len(discarded)))}</summary>'
+                          f'<ul>{items}</ul></details>')
+    swipe = f'<span class="takes-swipe-hint">{html.escape(label("swipe", count=len(cards)))}</span>' if len(cards) > 1 else ""
+    sections.append(
+        f'<section class="pv-section" id="clip-{clip}" data-clip="{clip}"><div class="pv-section__head">'
+        f'<div class="pv-section__title-wrap"><div class="pv-section__meta"><span class="pv-badge--clip">{clip}</span>'
+        + (f'<span class="pv-chip">{html.escape(part)}</span>' if part else "") + swipe
+        + f'</div><h2 class="pv-section__h2">{html.escape(f["sentence"])}</h2></div>'
+        f'<span class="sec-save" aria-live="polite"></span></div>'
+        + (f'<div class="pv-callout"><div><strong>{FAVORITE} · {html.escape(take_name(f["favorite"]))}:</strong> '
+           f'{html.escape(f.get("reason", ""))}.</div></div>' if f.get("favorite") else "")
+        + (f'<div class="pv-callout pv-callout--warn"><div><strong>{NOTE}:</strong> {html.escape(f["warning"])}.</div></div>'
+           if f.get("warning") else "")
+        + f'<div class="takes-row">{"".join(cards)}</div>{discarded_html}</section>')
+json.dump(cache, open(cj, "w", encoding="utf-8"))
+summary = f"{plural('sentences', len(rows))} · {plural('takes', total_takes)}"
+values = {"BASE_STYLES": styles, "TITLE": html.escape(title), "SUMMARY": html.escape(summary),
+          "TOTAL_SENTENCES": str(len(rows)), "NAVIGATION": "\n".join(nav), "SECTIONS": "\n".join(sections)}
+# one pass: a sentence or title that happens to contain a placeholder is never replaced
+page = re.sub(r"\{\{([A-Z_]+)\}\}", lambda m: values.get(m.group(1), m.group(0)), template)
+open(os.path.join(out, "choose-takes.html"), "w", encoding="utf-8").write(page)
 print(os.path.join(out, "choose-takes.html"))
