@@ -6,7 +6,7 @@ All notable changes to the video-assistant plugin. The format follows [Keep a Ch
 
 ### Fixed
 
-- `find-video-audio`: the Mixkit row describes its current sound effects license, which also allows TV, radio, games, CDs and DVDs, on any platform.
+- `find-video-audio`: the Mixkit row describes its current sound effects license, which also allows TV, radio, games, CDs and DVDs, on any platform, and says Mixkit's music has a license of its own.
 
 ## [1.1.0] - 2026-12-18
 
