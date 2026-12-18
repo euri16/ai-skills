@@ -2,6 +2,12 @@
 
 All notable changes to the video-assistant plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-18
+
+### Fixed
+
+- `find-video-audio`: the Mixkit row describes its current sound effects license, which also allows TV, radio, games, CDs and DVDs, on any platform.
+
 ## [1.1.0] - 2026-12-18
 
 ### Added
