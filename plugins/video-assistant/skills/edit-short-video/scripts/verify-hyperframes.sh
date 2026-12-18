@@ -11,6 +11,7 @@
 # Exit codes: 0 verified or recorded; 1 the new version fails (keep working with the verified one: unset HYPERFRAMES_CLI);
 #   2 frames differ beyond the threshold (show the side-by-side images to the user). Needs npx, uv, ffmpeg and ffprobe.
 set -euo pipefail
+HYPERFRAMES_CLI="${HYPERFRAMES_CLI:-$(python3 "$(dirname "$0")/../../analyze-video/scripts/video_context.py" hyperframes)}"
 case "${1:-}" in -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
 skill=$(cd "$(dirname "$0")/.." && pwd)
 state="$skill/assets/hyperframes-verified.txt"

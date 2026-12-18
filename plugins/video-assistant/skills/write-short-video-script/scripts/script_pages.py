@@ -16,6 +16,10 @@ import json
 import os
 import re
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "analyze-video/scripts"))
+import video_context as workspace
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STYLES = os.path.join(HERE, "../../analyze-video/assets/preview-base.css")
@@ -23,14 +27,14 @@ STYLES = os.path.join(HERE, "../../analyze-video/assets/preview-base.css")
 SECTIONS = {
     "plan": {"agreed plan", "plan acordado"},
     "concept": {"concept", "concepto"},
-    "hook": {"hook"},
+    "hook": {"hook", workspace.field("Hook").lower()},
     "spoken": {"spoken script", "guion hablado"},
     "recording": {"for recording", "para grabar"},
     "unified": {"unified script", "guion unificado"},
 }
 
 FIELDS = {
-    "status": {"status", "estado"},
+    "status": {"status", "estado", workspace.field("Status").lower()},
     "date": {"date", "fecha"},
     "template": {"template", "type", "hook type", "tipo", "tipo de hook", "plantilla"},
     "line": {"spoken line", "line", "frase hablada", "frase"},
@@ -124,6 +128,7 @@ LABELS = {
     "clip": "Clip",
     "part": "Part",
     "sentence": "Sentence",
+    "speaker": "Speaker",
     "how_to_say": "How to say it",
     "no_recording_table": "This script has no \"For recording\" table yet.",
     "no_concept": "This script has no concept section.",
@@ -187,7 +192,7 @@ LABELS = {
 
 def load_labels(out_dir):
     labels = dict(LABELS)
-    path = os.path.join(out_dir, "labels.json")
+    path = os.path.join(out_dir, workspace.name("labels.json"))
     if os.path.isfile(path):
         try:
             with open(path, encoding="utf-8") as fh:
@@ -227,6 +232,7 @@ def render_page(template_name, values, labels, out_path):
         sys.exit(f"{STYLES} is missing: install the analyze-video skill next to this one (the pages take their styles "
                  "from it and are served by its serve-choice-page.py)")
     page = read(os.path.join(HERE, "../assets", template_name))
+    page = page.replace('fetch("script-state.json",', 'fetch(' + script_json(workspace.name("script-state.json")) + ',')
     values = dict(values, BASE_STYLES=read(STYLES), LABELS_JSON=script_json(labels))
     values.update({"L." + k: html.escape(v) for k, v in labels.items()})
     placeholder = re.compile(r"\{\{([A-Za-z_.]+)\}\}")
@@ -365,7 +371,7 @@ def parse_script(path):
     hook = out["hook"]
     for ln in sec.get("hook", "").splitlines():
         s = ln.strip()
-        if re.match(r"^[-*]\s*(\*\*)?hook(\*\*)?\s*:", s, re.I) and not hook["line"]:
+        if re.match(rf"^[-*]\s*(\*\*)?{re.escape(workspace.field('Hook'))}(\*\*)?\s*:", s, re.I) and not hook["line"]:
             hook["template"], hook["line"] = hook_line(s.split(":", 1)[1])
             continue
         f = field(s)
@@ -401,14 +407,17 @@ def parse_script(path):
             break
         if s:
             out["notes"].append(plain(s.lstrip("-* ")))
-    if len(headers) >= 3:
+    speaker = next((i for i, h in enumerate(headers)
+                    if plain(h).casefold() in {"speaker", "who", "quién", "quien"}), None)
+    if len(headers) - int(speaker is not None) >= 3:
         for r in rows:
+            who = plain(r.pop(speaker)) if speaker is not None else ""
             sentence = plain(r[2])
             if not sentence:
                 continue
             how = plain(r[3]) if len(r) > 3 else ""
             out["clips"].append({"clip": plain(r[0]) or f"{len(out['clips']) + 1:02d}", "part": plain(r[1]),
-                                 "sentence": sentence, "how": how, "open": is_open(how)})
+                                 "speaker": who, "sentence": sentence, "how": how, "open": is_open(how)})
 
     beat = None
     for ln in sec.get("unified", "").splitlines():
@@ -448,7 +457,7 @@ def parse_hooks(path, labels):
             m = re.search(CHOSEN_WORDS, f[1], re.I)
             if m:
                 chosen = m.group(1)
-        elif re.match(r"^[-*]\s*(\*\*)?hook(\*\*)?\s*:", ln.strip(), re.I):
+        elif re.match(rf"^[-*]\s*(\*\*)?{re.escape(workspace.field('Hook'))}(\*\*)?\s*:", ln.strip(), re.I):
             chosen_line = hook_line(ln.split(":", 1)[1])[1]
 
     cards = {}

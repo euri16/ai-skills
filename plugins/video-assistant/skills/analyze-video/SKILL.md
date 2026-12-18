@@ -5,6 +5,8 @@ description: Analyze a creator's video locally, without spending tokens on the a
 
 # Analyze Video
 
+First read the workspace's `video-assistant.json` if present. Apply [workspace overrides](../../CONVENTIONS.md#workspace-overrides) to every step, reference and example, including commands and output paths.
+
 Understand a video without watching it: what is said comes from the local transcription and what is seen, from a contact sheet. The scripts do the heavy work on the machine where the agent runs; the model reads text and looks at images.
 
 Script paths below are relative to this skill's folder (`scripts/`, `assets/`, `references/`). Piece folders follow the workspace layout described in the plugin's `CONVENTIONS.md`.

@@ -2,6 +2,19 @@
 
 All notable changes to the video-assistant plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-18
+
+### Added
+
+- Optional workspace file `video-assistant.json` for brand resources, editorial guides, file names, record fields and tool launchers.
+- Build visual videos from JSON with the HyperFrames template and track props on a moving face.
+- Optional speaker column on the script review and recording pages.
+
+### Fixed
+
+- Retry loading take and sound choices without overwriting rows edited while waiting.
+- Buffer requests respect HTTPS proxy settings on Node versions with built-in proxy support.
+
 ## [1.2.0] - 2026-12-18
 
 ### Added

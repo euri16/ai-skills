@@ -38,7 +38,11 @@ is not centered between the graphic and the hair (more than 24 px difference). W
 "below-face"} (variant 2b) the subtitle sits on the card under the chin and only the general subtitle checks apply.
 Leaves space-map.png (one column per beat) and space-map.md with the result of each check. Exit code 1 if a beat fails.
 """
-import argparse, json, os, re, shlex, subprocess, sys, tempfile
+import argparse, json, os, re, subprocess, sys, tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "analyze-video/scripts"))
+import video_context as workspace
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 ap.add_argument("spec", help="space.json")
@@ -72,7 +76,7 @@ def silhouettes_by_command(imgs):
                         "-crf", "4", "-pix_fmt", "yuv420p", clip], check=True)
         masks = os.path.join(d, "m")
         os.makedirs(masks)
-        if subprocess.run(shlex.split(os.environ["PORTRAIT_MATTE_CMD"]) + [clip, masks]).returncode:
+        if subprocess.run(workspace.matte_args(clip, masks)).returncode:
             return None
         alphas = [cv2.imread(os.path.join(masks, f"m_{i:05d}.png"), cv2.IMREAD_GRAYSCALE) for i in range(1, len(imgs) + 1)]
         return alphas if all(a is not None and a.shape == (1920, 1080) for a in alphas) else None
@@ -87,8 +91,11 @@ def silhouettes(imgs):
     """Alpha of the creator's silhouette in each frame (0 to 255)."""
     if not imgs:
         return []
-    if os.environ.get("PORTRAIT_MATTE_CMD"):
-        alphas = silhouettes_by_command(imgs)
+    if (os.getenv("PORTRAIT_MATTE_CMD") or workspace.command("matte")):
+        try:
+            alphas = silhouettes_by_command(imgs)
+        except OSError:
+            alphas = None
         if alphas is not None:
             return alphas
         print("space-map: PORTRAIT_MATTE_CMD failed; measuring the silhouettes with rembg on this computer", file=sys.stderr)

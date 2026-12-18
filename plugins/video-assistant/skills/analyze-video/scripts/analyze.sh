@@ -11,6 +11,8 @@ video="$1"; out="$2"; lang="${3:-${WHISPER_LANGUAGE:-auto}}"; vocab="${4:-}"
 mkdir -p "$out"; out="$(cd "$out" && pwd)"
 meta="$(ffprobe -v error -show_entries format=duration:stream=codec_type,codec_name,width,height,r_frame_rate -of compact=p=0 "$video")"
 dur="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$video")"
+report=$(python3 "$here/video_context.py" name analysis.md)
+transcript=$(python3 "$here/video_context.py" name transcript.txt)
 "$here/transcribe.sh" "$video" "$out" "$lang" "$vocab"
 if [ -z "$(ffprobe -v error -select_streams V -show_entries stream=index -of csv=p=0 "$video")" ]; then
   {
@@ -27,10 +29,10 @@ if [ -z "$(ffprobe -v error -select_streams V -show_entries stream=index -of csv
     echo "## Transcript"
     echo
     echo '```'
-    cat "$out/transcript.txt"
+    cat "$out/$transcript"
     echo '```'
-  } > "$out/analysis.md"
-  echo "$out/analysis.md"
+  } > "$out/$report"
+  echo "$out/$report"
   exit 0
 fi
 shots="$("$here/scenes.sh" "$video")"
@@ -73,13 +75,13 @@ PY
   echo "## Transcript"
   echo
   echo '```'
-  cat "$out/transcript.txt"
+  cat "$out/$transcript"
   echo '```'
   echo
   echo "## Frames"
   echo
   echo "Contact sheet: \`frames/contact.png\` (times: $times)."
   echo "Full-resolution frames: \`frames/f_<t>.png\`."
-} > "$out/analysis.md"
-echo "$out/analysis.md"
+} > "$out/$report"
+echo "$out/$report"
 echo "$out/frames/contact.png"

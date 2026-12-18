@@ -34,6 +34,11 @@ import subprocess
 import sys
 import tempfile
 import wave
+import video_context as workspace
+
+
+def transcriber():
+    return os.getenv("TRANSCRIBE_COMMAND") or workspace.command("transcribe")
 
 SR = 16000
 MLX_MODEL = "mlx-community/whisper-large-v3-turbo"
@@ -41,7 +46,7 @@ MLX_MODEL = "mlx-community/whisper-large-v3-turbo"
 
 def backend():
     """"command" (TRANSCRIBE_COMMAND), "mlx" (Apple Silicon Mac) or "faster" (faster-whisper, any other computer)."""
-    if os.environ.get("TRANSCRIBE_COMMAND", "").strip():
+    if transcriber().strip():
         return "command"
     if platform.system() == "Darwin" and platform.machine() == "arm64":
         return "mlx"
@@ -107,7 +112,7 @@ def _normalize(result):
 
 
 def _command(path, language, prompt):
-    args = shlex.split(os.environ["TRANSCRIBE_COMMAND"])
+    args = shlex.split(transcriber())
     if not any("{audio}" in a for a in args):
         args.append("{audio}")
     values = {"{audio}": path, "{language}": language or "auto", "{prompt}": prompt}

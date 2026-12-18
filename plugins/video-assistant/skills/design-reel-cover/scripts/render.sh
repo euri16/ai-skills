@@ -7,6 +7,7 @@
 # let an unprivileged user start Chrome's sandbox; it only renders local pages of the workspace.
 # Exits 2 on a missing HTML file, browser or python3, 1 if Chrome does not write the image.
 set -euo pipefail
+CHROME_BIN="${CHROME_BIN:-$(python3 "$(dirname "$0")/../../analyze-video/scripts/video_context.py" chrome)}"
 usage="Usage: render.sh <file.html> <output.png> [width] [height] [query]"
 case "${1:-}" in -h|--help) echo "$usage"; exit 0;; esac
 [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }
@@ -32,7 +33,9 @@ url="file://$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.a
 mkdir -p "$(dirname "$out")"
 outabs="$(cd "$(dirname "$out")" && pwd)/$(basename "$out")"
 rm -f "$outabs"                                    # so an old render does not count as this one
-"$chrome" $nosandbox --headless=new --disable-gpu --allow-file-access-from-files --hide-scrollbars \
+profile=$(mktemp -d)
+trap 'rm -rf "$profile"' EXIT
+"$chrome" $nosandbox --user-data-dir="$profile" --headless=new --disable-gpu --allow-file-access-from-files --hide-scrollbars \
   --force-device-scale-factor=1 --window-size="$w,$h" --virtual-time-budget=6000 \
   --screenshot="$outabs" "$url" >/dev/null 2>&1 || true
 [ -s "$outabs" ] || { echo "render failed: Chrome did not write $outabs (from $abs)" >&2; exit 1; }

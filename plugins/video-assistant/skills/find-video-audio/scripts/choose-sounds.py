@@ -26,6 +26,10 @@ The default title is the name of the piece folder (two levels above <candidates_
 """
 import html, json, os, re, sys
 from urllib.parse import quote
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "analyze-video/scripts"))
+import video_context as workspace
 
 LABELS = {
     "lang": "en",
@@ -97,10 +101,10 @@ def load(name, required):
     try: return json.load(open(path, encoding="utf-8"))
     except ValueError as e: sys.exit(f"{path} is not valid JSON: {e}")
 
-rows = load("sounds.json", True)
+rows = load(workspace.name("sounds.json"), True)
 if not isinstance(rows, list) or not rows: sys.exit("sounds.json has no rows: it must be a list with one row per moment")
 labels = dict(LABELS)
-custom = load("labels.json", False)
+custom = load(workspace.name("labels.json"), False)
 if custom is not None:
     unknown = sorted(set(custom) - set(LABELS)) if isinstance(custom, dict) else ["(not an object)"]
     if unknown: sys.exit(f"labels.json: unknown keys {', '.join(unknown)}. Valid keys: {', '.join(LABELS)}")
@@ -177,6 +181,6 @@ PLACEHOLDER = re.compile(r"\{\{([A-Za-z_.]+)\}\}")
 missing = sorted(set(PLACEHOLDER.findall(page)) - set(values))
 if missing: sys.exit(f"assets/choose-sounds.html has placeholders with no value: {', '.join(missing)}")
 page = PLACEHOLDER.sub(lambda m: values[m.group(1)], page)      # one pass: text inside a value is never replaced
-out = os.path.join(cdir, "choose-sounds.html")
+out = os.path.join(cdir, workspace.name("choose-sounds.html"))
 open(out, "w", encoding="utf-8").write(page)
 print(out)

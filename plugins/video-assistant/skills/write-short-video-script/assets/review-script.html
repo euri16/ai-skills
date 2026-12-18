@@ -757,13 +757,15 @@ const L = {{LABELS_JSON}};
 
     // For recording
     const clips = SCRIPT_DATA.clips || [];
+    const speakers = clips.some(c => c.speaker);
     document.getElementById("pane-recording").innerHTML = clips.length
       ? `<div class="clips-table-wrap"><table class="clips-table"><thead><tr><th>${esc(t("clip"))}</th><th>${esc(t("part"))}</th>` +
+        (speakers ? `<th>${esc(t("speaker"))}</th>` : "") +
         `<th>${esc(t("sentence"))}</th><th>${esc(t("how_to_say"))}</th></tr></thead><tbody>` +
         clips.map((c, idx) => {
           const hookClip = idx === 0 && isHook(c.part);
           const sentence = hookClip && isChanged && hookText ? hookText : c.sentence;
-          return `<tr><td>${esc(c.clip)}</td><td>${esc(c.part)}</td><td>${esc(sentence)}</td><td>${esc(c.how)}</td></tr>`;
+          return `<tr><td>${esc(c.clip)}</td><td>${esc(c.part)}</td>${speakers ? `<td>${esc(c.speaker)}</td>` : ""}<td>${esc(sentence)}</td><td>${esc(c.how)}</td></tr>`;
         }).join("") +
         `</tbody></table></div>`
       : `<p style="color:var(--ds-text-muted)">${esc(t("no_recording_table"))}</p>`;

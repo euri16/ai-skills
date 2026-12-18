@@ -124,6 +124,8 @@ A check that does not apply to a format is not run on it: every script below exi
 - Render: `$HF render -q delivery --fps 30` (`$HF` is the HyperFrames CLI, as the first paragraph of `hyperframes-recipes.md` defines it); then `scripts/final-encode.sh` applies speed, loudness (-14 LUFS, true peak target -1.5 dBTP) and this preset in a single encode and measures the result ("Speed and final encode" in the recipes).
 - Light version, only if the piece goes by email or a messaging app and the master does not fit: `<slug>-light.mp4` in `export/`, at 720x1280 capped at 1.9 Mbps, about 11 MB per minute even if the piece has a lot of animation, and sharp on the phone: `ffmpeg -i final.mp4 -vf "scale=720:1280:flags=lanczos" -c:v libx264 -preset slow -crf 23 -maxrate 1900k -bufsize 3800k -pix_fmt yuv420p -color_primaries bt709 -color_trc bt709 -colorspace bt709 -c:a aac -b:a 128k -movflags +faststart final-light.mp4`. Without `-bufsize`, x264 ignores the `-maxrate` cap. When done, check that it lasts the same as the master (an interrupted encode leaves a short file that looks valid).
 
+For a requested 3:4 copy, inspect a centered 1080×1440 crop of the 1080×1920 master first (`crop=1080:1440:0:240,scale=720:960:flags=lanczos` in the light preset). Check the first and last frame, face, captions, logos and every layout change. Recompose when anything essential falls outside. Keep the vertical master.
+
 ## Platform limits (verified on 2026-10-27)
 
 | | Instagram Reels | TikTok | YouTube Shorts | LinkedIn |

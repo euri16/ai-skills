@@ -39,10 +39,14 @@ import threading
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote, urlsplit
+from pathlib import Path
+import video_context as workspace
 
 
 def find_brand_fonts(served_dir):
     """assets/fonts/ of the brand folder: $BRAND_DIR, ./brand-guide or the first brand-guide/ above the served folder."""
+    if workspace.FILE.exists():
+        return str(workspace.fonts().resolve().parent) if workspace.fonts().is_file() else None
     env = os.environ.get("BRAND_DIR")
     if env:
         fonts = os.path.join(env, "assets", "fonts")
@@ -134,6 +138,9 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             self.send_error(404)
             return
+        main_css = rel == "fonts.css"
+        if main_css and workspace.FILE.exists():
+            rel = workspace.fonts().name
         target = os.path.realpath(os.path.join(self._fonts_dir, rel))
         if os.path.commonpath([self._fonts_dir, target]) != self._fonts_dir or not os.path.isfile(target):
             self.send_error(404)
@@ -145,7 +152,11 @@ class Handler(SimpleHTTPRequestHandler):
             kind = "font/woff"
         elif target.endswith(".css"):
             kind = "text/css; charset=utf-8"
-        size = os.path.getsize(target)
+        if Path(target).suffix.lower() not in {".css", ".woff2", ".woff", ".ttf", ".otf", ".eot"}:
+            self.send_error(404)
+            return
+        extra = workspace.aliases().encode() if main_css else b""
+        size = os.path.getsize(target) + len(extra)
         self.send_response(200)
         self.send_header("Content-Type", kind or "application/octet-stream")
         self.send_header("Cache-Control", "public, max-age=86400")
@@ -153,7 +164,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         if not head_only:
             with open(target, "rb") as fh:
-                self.wfile.write(fh.read())
+                self.wfile.write(fh.read() + extra)
 
     def do_HEAD(self):
         path = urlsplit(self.path).path
@@ -174,6 +185,7 @@ class Handler(SimpleHTTPRequestHandler):
                 with self._lock:
                     with open(self._state_file, encoding="utf-8") as fh:
                         rows = json.load(fh)
+                workspace.check_choices(rows)
                 return self._json({str(r["clip"]): r["chosen"] for r in rows if r.get("chosen")})
             except Exception as exc:
                 return self._json({"ok": False, "error": str(exc)}, 500)
@@ -244,6 +256,7 @@ class Handler(SimpleHTTPRequestHandler):
             with self._lock:
                 with open(self._state_file, encoding="utf-8") as fh:
                     rows = json.load(fh)
+                workspace.check_choices(rows)
                 row = next((r for r in rows if str(r.get("clip")) == clip), None)
                 if row is not None:
                     row["chosen"] = choice
@@ -263,8 +276,8 @@ def main():
         sys.exit(__doc__)
     served = os.path.abspath(sys.argv[1])
     port = int(sys.argv[2]) if len(sys.argv) > 2 else 8766
-    state = sys.argv[3] if len(sys.argv) > 3 else "sentences.json"
-    page = sys.argv[4] if len(sys.argv) > 4 else "choose-takes.html"
+    state = sys.argv[3] if len(sys.argv) > 3 else workspace.name("sentences.json")
+    page = sys.argv[4] if len(sys.argv) > 4 else workspace.name("choose-takes.html")
     handler = partial(Handler, directory=served, state_file=None if state in ("-", "") else os.path.join(served, state),
                       default_page=page, fonts_dir=find_brand_fonts(served), lock=threading.Lock())
     host = os.environ.get("CHOICE_PAGE_HOST") or "127.0.0.1"

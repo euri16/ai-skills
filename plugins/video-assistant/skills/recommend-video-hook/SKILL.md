@@ -5,11 +5,15 @@ description: 'Recommend the hook of a short vertical video (Reel, TikTok, Short 
 
 # Recommend Video Hook
 
+First read the workspace's `video-assistant.json` if present. Apply [workspace overrides](../../CONVENTIONS.md#workspace-overrides) to every step, reference and example, including commands and output paths.
+
 A hook is a three-second promise that the video pays off later. This skill chooses what to promise and how, so that the person scrolling stays and, at the end, feels the video gave them what the opening announced. It does not look for the most aggressive hook; it looks for the one the creator can deliver on and would say on camera without playing a character.
 
 Write everything the user reads (chat, questions, files), including every hook, in the user's language or in the one the workspace instructions set. Hooks are written in the language the video will be recorded in.
 
 The lengths, counts and thresholds in this skill are recommendations to start from, not measured laws, and its style rules are defaults: the brand guide and the workspace instructions win when they say otherwise. The lengths counted in words assume a language written with spaces between words.
+
+For a wider search, agree on 12 to 15 alternatives and carry that count through the plan and the script. When the audience needs help solving a problem, name the obstacle without assuming who caused it.
 
 ## Prerequisites
 

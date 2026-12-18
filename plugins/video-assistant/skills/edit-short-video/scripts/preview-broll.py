@@ -41,6 +41,10 @@ import re
 import subprocess
 import sys
 from urllib.parse import quote
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "analyze-video/scripts"))
+import video_context as workspace
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STYLES = os.path.join(HERE, "../../analyze-video/assets/preview-base.css")
@@ -91,7 +95,7 @@ TYPE_ORDER = {"clean": 0, "guide": 1}
 
 def load_labels(base_dir):
     labels = dict(LABELS)
-    path = os.path.join(base_dir, "labels.json")
+    path = os.path.join(base_dir, workspace.name("labels.json"))
     if os.path.isfile(path):
         try:
             custom = json.load(open(path, encoding="utf-8"))
@@ -347,7 +351,7 @@ def main():
     parser.add_argument("dir", help="Folder with the b-roll renders (or one subfolder per piece)")
     parser.add_argument("title", nargs="?", default="", help="Title of the page (default: the folder's name)")
     parser.add_argument("--manifest", default="", help="Path to broll.json (default: <dir>/broll.json when it exists)")
-    parser.add_argument("--output", default="preview-broll.html", help="Name of the HTML written inside <dir>")
+    parser.add_argument("--output", default=workspace.name("preview-broll.html"), help="Name of the HTML written inside <dir>")
     args = parser.parse_args()
 
     base_dir = os.path.abspath(args.dir)
@@ -360,7 +364,7 @@ def main():
                  "video-assistant plugin next to this one")
     labels = load_labels(base_dir)
 
-    manifest = args.manifest or os.path.join(base_dir, "broll.json")
+    manifest = args.manifest or os.path.join(base_dir, workspace.name("broll.json"))
     if os.path.isfile(manifest):
         title, pieces = load_manifest(base_dir, manifest, args.title, labels)
     elif args.manifest:

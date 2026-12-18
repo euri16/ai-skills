@@ -5,6 +5,8 @@ description: Check that this computer has what the video-assistant skills need (
 
 # Check Setup
 
+First read the workspace's `video-assistant.json` if present. Apply [workspace overrides](../../CONVENTIONS.md#workspace-overrides) to every step, reference and example, including commands and output paths.
+
 Checks the tools and keys the video-assistant skills use and tells the user, per skill, whether it is ready. It only checks and reports: it never installs anything or changes a file.
 
 ## Prerequisites

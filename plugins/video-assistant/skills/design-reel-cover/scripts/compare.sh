@@ -15,13 +15,12 @@ case "${1:-}" in -h|--help) echo "$usage"; exit 0;; esac
 [ $# -ge 3 ] && [ $(( $# % 2 )) -eq 1 ] || { echo "$usage" >&2; exit 2; }
 here="$(cd "$(dirname "$0")" && pwd)"
 out="$1"; shift
-brand_dir="${BRAND_DIR:-$PWD/brand-guide}"
-fonts_css="$(cd "$brand_dir" 2>/dev/null && pwd)/assets/fonts/fonts.css" || fonts_css=""
+fonts_css="$(python3 "$here/../../analyze-video/scripts/video_context.py" fonts)"
 fonts_link=""
 if [ -f "$fonts_css" ]; then
   fonts_link="<link rel=\"stylesheet\" href=\"file://$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$fonts_css")\">"
 else
-  echo "warning: fonts.css not found under $brand_dir/assets/fonts; labels fall back to Helvetica" >&2
+  echo "warning: $fonts_css not found; labels fall back to Helvetica" >&2
 fi
 # Labels and captions are text, not HTML: escape them.
 esc() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }

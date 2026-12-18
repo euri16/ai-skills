@@ -5,6 +5,8 @@ description: 'Write the caption of a social piece (Instagram Reel, carousel or p
 
 # Write Caption
 
+First read the workspace's `video-assistant.json` if present. Apply [workspace overrides](../../CONVENTIONS.md#workspace-overrides) to every step, reference and example, including commands and output paths.
+
 The caption does not make a video go viral: on every platform the feed moves on what the viewer does (watch time, sends, likes). The caption has three jobs: that the first line gives a reason to stay, save or send; that the platforms know what the piece is about, because their search engines (and Google, on Instagram) read the text; and to not get in the way. Before "more" only one or two lines are visible, so that line is the caption. The rest is optional and almost always unnecessary.
 
 Write the captions in the language of the piece, and everything the user reads (chat, questions) in the user's language or in the one the workspace instructions set.
@@ -31,6 +33,8 @@ Check these when the skill is invoked, before doing anything else. If a required
 - The creator's voice and writing guides, when the workspace has them.
 - The piece: the transcript of the final video (if it does not exist and the `analyze-video` skill is installed, invoke it on the export; otherwise write from the script and tell the user it may differ from the video), the script and the record. Write from what the video really says, not from the script, because it changes during recording. In a visual video without voice, what the video says is its on-screen text: read it from the edit's source files in `edit/` or from frames of the export.
 - The cover headline and the spoken hook, so as not to repeat them word for word.
+
+For sensitive claims, apply the review guide before presenting the final copy. A workspace can set a shorter interval for checking platform limits, such as three months.
 
 ## Flow
 

@@ -10,11 +10,13 @@ from rest to speaking) and the out point does not show the face relaxing, lookin
 Leaves check-<n>.png (11 sentences per sheet) in <output_dir>.
 """
 import json, os, subprocess, sys, tempfile
+import video_context as workspace
+
 if len(sys.argv) < 4: sys.exit(__doc__)
 rec, tdir, out = sys.argv[1:4]
 which = sys.argv[4] if len(sys.argv) > 4 else "chosen"
 os.makedirs(out, exist_ok=True)
-sentences = json.load(open(os.path.join(tdir, "sentences.json")))
+sentences = json.load(open(os.path.join(tdir, workspace.name("sentences.json"))))
 def take_file(row, k):
     """File of take k of a row: the row's own, or the one "take_file" gives for that take (the takes of one sentence can
     come from several clips)."""

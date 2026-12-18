@@ -26,11 +26,14 @@
 //   BUFFER_ORGANIZATION       optional: id or name of the Buffer organization to work on (default: the account's first).
 //
 // Exit codes: 0 ok · 1 API error · 2 local validation · 3 missing or invalid key · 4 rate limit.
+import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+
+if (process.env.HTTPS_PROXY || process.env.https_proxy) http.setGlobalProxyFromEnv?.();
 
 export const WORKSPACE = path.resolve(process.env.WORKSPACE_ROOT || process.cwd());
 const STATE_DIR = path.resolve(WORKSPACE, process.env.BUFFER_STATE_DIR || '.buffer-state');

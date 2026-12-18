@@ -22,7 +22,7 @@ src, out, lang, vocab, here = sys.argv[1:6]
 sys.path.insert(0, here)
 import numpy as np
 from vad import speech_segments
-from whisper import transcribe
+from whisper import transcribe, workspace
 MEDIA = (".mp4", ".mov", ".m4v", ".m4a", ".wav", ".mp3")
 files = sorted(f for f in glob.glob(os.path.join(src, "*")) if f.lower().endswith(MEDIA)) if os.path.isdir(src) else [src]
 MIN_VOICE, BEFORE, AFTER = 0.35, 0.25, 0.15   # minimum speech stretch and air before and after each take (s)
@@ -94,11 +94,11 @@ for f in files:
             n += 1; t["take"] = n; res.append(t)
             print(f"{t['file']} take {n} {t['start']:.1f}-{t['end']:.1f}: {t['text']}", flush=True)
 if os.path.exists(wav): os.remove(wav)
-json.dump(res, open(os.path.join(out, "takes.json"), "w"), ensure_ascii=False, indent=1)
-with open(os.path.join(out, "takes.md"), "w") as o:
+json.dump(res, open(os.path.join(out, workspace.name("takes.json")), "w"), ensure_ascii=False, indent=1)
+with open(os.path.join(out, workspace.name("takes.md")), "w") as o:
     o.write("# Takes per clip\n\n| File | Take | Time | Duration | Text (Whisper) |\n|---|---|---|---|---|\n")
     for x in res:
         o.write(f"| {x['file']} | {x['take']} | {x['start']}-{x['end']} s | {x['end'] - x['start']:.1f} s | {x['text']} |\n")
-print(f"{len(res)} takes -> {out}/takes.md, takes.json")
+print(f"{len(res)} takes -> {out}/{workspace.name('takes.md')}, {workspace.name('takes.json')}")
 PY
 rm -f "$out/.take.wav"

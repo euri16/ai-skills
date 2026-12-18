@@ -17,6 +17,10 @@ output says so; the other three run the same. What it measures:
 - Length: frames and audio of the master match cut.json (audio only, for voice.wav).
 """
 import json, os, subprocess, sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "analyze-video/scripts"))
+import video_context as workspace
 
 if len(sys.argv) != 2 or sys.argv[1] in ("-h", "--help"):
     print(__doc__)
@@ -44,9 +48,9 @@ def speech_prob(y, t):
 
 
 project = sys.argv[1]
-if not os.path.exists(os.path.join(project, "cut.json")):
+if not os.path.exists(os.path.join(project, workspace.name("cut.json"))):
     sys.exit(f"verify-cut: cut.json not found in {project}")
-cut = json.load(open(os.path.join(project, "cut.json")))
+cut = json.load(open(os.path.join(project, workspace.name("cut.json"))))
 name = cut.get("master", "clip.mp4")
 if name not in ("clip.mp4", "voice.wav"):
     sys.exit(f"verify-cut: cut.json names the master {name!r}; it must be clip.mp4 or voice.wav")

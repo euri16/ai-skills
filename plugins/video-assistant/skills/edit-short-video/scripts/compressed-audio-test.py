@@ -20,6 +20,10 @@ HE-AAC encoder, the first one found: ffmpeg's libfdk_aac, ffmpeg's aac_at (macOS
 Exit code 0 when done, 1 on an error, 2 for wrong arguments.
 """
 import argparse, datetime, glob, hashlib, html, json, os, re, shutil, subprocess, sys, tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "analyze-video/scripts"))
+import video_context as workspace
 
 VIDEO = ["-vf", "scale=720:1280:flags=lanczos", "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-pix_fmt", "yuv420p"]
 
@@ -57,11 +61,11 @@ def export_of(piece, given):
         if not os.path.isfile(given):
             fail(f"file not found: {given}")
         return given
-    found = [f for f in sorted(glob.glob(os.path.join(piece, "export", "*.mp4"))) if not f.endswith(("-light.mp4", "-buffer.mp4", "-archive.mp4"))]
+    found = [f for f in sorted(glob.glob(os.path.join(piece, workspace.name("export"), "*.mp4"))) if not f.endswith(("-light.mp4", "-buffer.mp4", "-archive.mp4"))]
     if not found:
-        fail(f"no .mp4 in {os.path.join(piece, 'export')}")
+        fail(f"no .mp4 in {os.path.join(piece, workspace.name('export'))}")
     if len(found) > 1:
-        fail("several deliverables in export/: name the one to test with --export (" + ", ".join(map(os.path.basename, found)) + ")")
+        fail(f"several deliverables in {workspace.name('export')}/: name the one to test with --export (" + ", ".join(map(os.path.basename, found)) + ")")
     return found[0]
 
 
@@ -82,7 +86,7 @@ def duration(path):
 def effect_moments(piece, export_s):
     """Seconds of the deliverable where an effect starts. The composition runs at normal speed and the final encode may
     change it, so its times are scaled by the deliverable's duration over the composition's."""
-    path = os.path.join(piece, "edit", "project", "index.html")
+    path = os.path.join(piece, workspace.name("edit"), workspace.name("project"), "index.html")
     if not os.path.exists(path):
         print(f"warning: {path} not found; no effect moments listed, listen to the whole piece", file=sys.stderr)
         return []
@@ -109,7 +113,7 @@ args = ap.parse_args()
 piece = args.piece.rstrip("/")
 if not os.path.isdir(piece):
     fail(f"piece folder not found: {piece}")
-state_path = os.path.join(piece, "edit", "compressed-audio.json")
+state_path = os.path.join(piece, workspace.name("edit"), workspace.name("compressed-audio.json"))
 video = export_of(piece, args.export)
 
 if args.listened:
@@ -128,7 +132,7 @@ if args.listened:
 available = encoders()
 if not available and not shutil.which("fdkaac"):
     fail("no HE-AAC encoder: install an ffmpeg with libfdk_aac, use macOS (aac_at), or install the fdkaac command")
-out_dir = os.path.join(piece, "edit", "tests", "compressed-audio")
+out_dir = os.path.join(piece, workspace.name("edit"), workspace.name("tests"), workspace.name("compressed-audio"))
 os.makedirs(out_dir, exist_ok=True)
 slug = os.path.splitext(os.path.basename(video))[0]
 files = []

@@ -531,6 +531,7 @@ const L = {{LABELS_JSON}};
 
 (() => {
   const t = (key, values = {}) => String(L[key] ?? key).replace(/\{(\w+)\}/g, (m, k) => (k in values ? values[k] : m));
+  function clipLabel(c) { return [c.part, c.speaker].filter(Boolean).join(" · "); }
   const clips = RECORD_DATA.clips || [];
   const storeKey = "record-script::" + (RECORD_DATA.slug || RECORD_DATA.title || "default");
   let saved = {};
@@ -625,7 +626,7 @@ const L = {{LABELS_JSON}};
     progressFill.style.width = `${((idx + 1) / clips.length) * 100}%`;
     counterEl.innerHTML = `<b>${pad(idx + 1)}</b> / ${pad(clips.length)}`;
 
-    clipEyebrow.innerHTML = esc(t("clip_n", { clip: c.clip })) + (c.part ? ` <span class="pv-eyebrow__sub">· ${esc(c.part)}</span>` : "");
+    clipEyebrow.innerHTML = esc(t("clip_n", { clip: c.clip })) + (clipLabel(c) ? ` <span class="pv-eyebrow__sub">· ${esc(clipLabel(c))}</span>` : "");
     intAlert.classList.toggle("is-on", !!c.open);
 
     const isDone = doneSet.has(c.clip);
@@ -645,7 +646,7 @@ const L = {{LABELS_JSON}};
     if (idx + 1 < clips.length) {
       const nx = clips[idx + 1];
       nextCode.textContent = t("clip_n", { clip: nx.clip });
-      nextPart.textContent = nx.part ? `· ${nx.part}` : "";
+      nextPart.textContent = clipLabel(nx) ? `· ${clipLabel(nx)}` : "";
       nextText.textContent = nx.sentence;
     } else {
       nextCode.textContent = t("last_clip");
@@ -669,7 +670,7 @@ const L = {{LABELS_JSON}};
         `<span class="rec-list-item__check" aria-hidden="true">✓</span>` +
         `<div class="rec-list-item__body">` +
         `<div class="rec-list-item__top"><span class="rec-list-item__clip">${esc(t("clip_n", { clip: c.clip }))}</span>` +
-        `<span class="rec-list-item__part">${esc(c.part || "")}</span></div>` +
+        `<span class="rec-list-item__part">${esc(clipLabel(c))}</span></div>` +
         `<p class="rec-list-item__txt">${esc(c.sentence)}</p>` +
         `</div></button>`
       );

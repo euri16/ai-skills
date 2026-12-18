@@ -1,0 +1,128 @@
+"""Build a visual video from JSON. See references/visual-video.md."""
+import argparse
+from html import escape
+import json
+import math
+import re
+import shutil
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "analyze-video/scripts"))
+import video_context as workspace
+
+TEMPLATE = Path(__file__).resolve().parents[1] / "assets/visual-video"
+OVERLAP = {"behind": 15, "side": 21, "object": 21}
+
+
+def seconds(frames):
+    return f"{frames / 30:.6f}"
+
+
+def timing(scenes, cut):
+    if cut:
+        words = [w for segment in cut["segments"] for w in segment["words"]]
+        indexes = [s["word"] for s in scenes]
+        if indexes[0] != 0 or indexes != sorted(set(indexes)):
+            raise ValueError("Scene word indexes must increase from zero")
+        return [0] + [round((words[i]["t0"] - .3) * 30) for i in indexes[1:]] + [round(cut["duration"] * 30)]
+    frames = [0]
+    for i, scene in enumerate(scenes):
+        text = scene["text"]
+        words = re.findall(r"\w+(?:['’-]\w+)*", text)
+        read = max(.5 + .25 * len(words), len(text) / 22)
+        length = read + (.45 if i else 0) + (.8 if i == len(scenes)-1 else 0) + scene.get("visual", 0)
+        frames.append(frames[-1] + math.ceil(30 * scene.get("seconds", length)))
+    return frames
+
+
+def build(spec, out):
+    scenes = spec["scenes"]
+    if not scenes:
+        raise ValueError("Provide at least one scene")
+    for i, scene in enumerate(scenes):
+        mode = scene.get("transition", "behind")
+        if mode not in OVERLAP:
+            raise ValueError(f"Unknown transition {mode}")
+        if mode == "object" and (not i or not scene.get("image") or not scenes[i-1].get("image")):
+            raise ValueError("An object transition needs an image on both sides")
+    cut = json.loads((out / workspace.name("cut.json")).read_text()) if spec.get("voice") else None
+    starts = timing(scenes, cut)
+    total = seconds(starts[-1])
+    assets = out / "assets"
+    assets.mkdir(parents=True, exist_ok=True)
+
+    def media(source, folder, key):
+        src = workspace.ROOT / source
+        dest = assets / folder / (key + src.suffix)
+        dest.parent.mkdir(exist_ok=True)
+        shutil.copyfile(src, dest)
+        return escape(dest.relative_to(out).as_posix())
+
+    parts = []
+    for i, scene in enumerate(scenes):
+        start, end = starts[i:i+2]
+        if end <= start or not scene["text"].strip():
+            raise ValueError(f"Invalid length or text in scene {i+1}")
+        mode = scene.get("transition", "behind")
+        overlap = OVERLAP[scenes[i+1].get("transition", "behind")] if i+1 < len(scenes) else 0
+        word = f' data-word="{int(scene["word"])}"' if cut else ""
+        parts.append(f'<div id="s{i+1}" class="scene clip" data-start="{seconds(start)}" '
+                     f'data-duration="{seconds(end-start+overlap)}" data-track-index="{3-i%2}" '
+                     f'data-visual-seconds="{float(scene.get("visual", 0))}" data-transition="{mode}"{word}>'
+                     '<div class="stage">')
+        times = " ".join(str(float(t)) for t in scene.get("times", []))
+        parts.append(f'<h1 class="headline read words" data-times="{times}">{escape(scene["text"])}</h1>')
+        if scene.get("image"):
+            src = media(scene["image"], "images", f"s{i+1}")
+            parts.append(f'<div class="shot lead"><div class="shot-in"><img src="{src}"></div></div>')
+        parts.append('</div></div>')
+    if cut:
+        if not (out / "voice.wav").is_file():
+            raise ValueError("Build voice.wav first")
+        parts.append(f'<audio id="voice" src="voice.wav" data-start="0" data-duration="{total}" data-track-index="1" data-volume="1"></audio>')
+        for i, cap in enumerate(spec["captions"]):
+            parts.append(f'<div id="cap-{i}" class="cap clip" data-start="{float(cap["start"])}" '
+                         f'data-duration="{float(cap["duration"])}" data-track-index="4">{escape(cap["text"])}</div>')
+    elif not spec.get("music"):
+        raise ValueError("A video without narration needs a music bed")
+    if spec.get("music"):
+        src = media(spec["music"], "music", "bed")
+        parts.append(f'<audio id="music" src="{src}" data-start="0" data-duration="{total}" data-track-index="10" data-volume="{float(spec.get("volume", .2))}"></audio>')
+    for i, cue in enumerate(spec.get("sounds", [])):
+        if not 1 <= cue["scene"] <= len(scenes):
+            raise ValueError("Sound scene numbers start at 1 and must exist")
+        src = media(cue["file"], "sfx", f"cue-{i}")
+        start = starts[cue["scene"]-1] / 30 + cue.get("offset", 0)
+        parts.append(f'<audio id="sfx-{i}" src="{src}" data-start="{start}" data-duration="{float(cue["duration"])}" '
+                     f'data-track-index="{11+i}" data-volume="{float(cue.get("volume", 1))}"></audio>')
+
+    page = (TEMPLATE / "index.html").read_text()
+    head, _, tail = page.split("<!-- scenes -->")
+    head = head.replace('data-duration="20.2"', f'data-duration="{total}"')
+    if cut:
+        head = head.replace('id="root"', 'id="root" class="voiced"')
+    tokens = workspace.resource("tokens", TEMPLATE / "assets/brand.css")
+    (assets / "brand.css").write_text(tokens.read_text() + workspace.aliases())
+    fonts = workspace.fonts()
+    if fonts.is_file():
+        target = assets / "fonts"
+        target.mkdir(exist_ok=True)
+        for font in fonts.parent.rglob("*"):
+            if font.suffix.lower() in {".woff", ".woff2", ".ttf", ".otf"} and font.is_file() and not font.is_symlink():
+                dest = target / font.relative_to(fonts.parent)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(font, dest)
+        shutil.copyfile(fonts, target / "fonts.css")
+    else:
+        head = head.replace('<link rel="stylesheet" href="assets/fonts/fonts.css">', '')
+    shutil.copyfile(TEMPLATE / "hyperframes.json", out / "hyperframes.json")
+    (out / "index.html").write_text(head + "\n".join(parts) + tail)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("spec", type=Path)
+    parser.add_argument("project", type=Path)
+    args = parser.parse_args()
+    build(json.loads(args.spec.read_text()), args.project)

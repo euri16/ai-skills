@@ -23,6 +23,8 @@ Usage: choose-takes.py <recording_dir> <analysis_dir> <output_dir> [title]
   styles it shares with the sounds and b-roll pages.
 """
 import html, json, os, re, subprocess, sys
+import video_context as workspace
+
 if len(sys.argv) < 4: sys.exit(__doc__)
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -31,7 +33,7 @@ NO_VOICE = "(no voice or noise)"                       # written by takes.sh
 rec, analysis_dir, out = sys.argv[1:4]
 title = sys.argv[4] if len(sys.argv) > 4 else os.path.basename(os.path.abspath(os.path.join(out, "../..")))
 os.makedirs(out, exist_ok=True)
-takes = json.load(open(os.path.join(analysis_dir, "takes.json"), encoding="utf-8"))
+takes = json.load(open(os.path.join(analysis_dir, workspace.name("takes.json")), encoding="utf-8"))
 T = {(x["file"], x["take"]): x for x in takes}
 def take_file(row, k):
     """File of take k of a row: the row's own, or the one "take_file" gives for that take (the takes of one sentence can
@@ -40,7 +42,7 @@ def take_file(row, k):
 def plural(name, n):
     """Label <name>-one or <name>-many with {count} filled in."""
     return label(f"{name}-{'one' if n == 1 else 'many'}", count=n)
-sj = os.path.join(out, "sentences.json")
+sj = os.path.join(out, workspace.name("sentences.json"))
 if not os.path.exists(sj):
     rows = {}
     for x in takes:
@@ -51,6 +53,7 @@ if not os.path.exists(sj):
     json.dump(draft, open(sj, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(f"Draft of sentences in {sj}: review clip, part, sentence and takes.")
 rows = json.load(open(sj, encoding="utf-8"))
+workspace.check_choices(rows)
 template = open(os.path.join(HERE, "../assets/choose-takes.html"), encoding="utf-8").read()
 styles = open(os.path.join(HERE, "../assets/preview-base.css"), encoding="utf-8").read()
 FAVORITE, NOTE = html.escape(label("favorite")), html.escape(label("note"))
@@ -140,5 +143,5 @@ values = {"BASE_STYLES": styles, "TITLE": html.escape(title), "SUMMARY": html.es
           "TOTAL_SENTENCES": str(len(rows)), "NAVIGATION": "\n".join(nav), "SECTIONS": "\n".join(sections)}
 # one pass: a sentence or title that happens to contain a placeholder is never replaced
 page = re.sub(r"\{\{([A-Z_]+)\}\}", lambda m: values.get(m.group(1), m.group(0)), template)
-open(os.path.join(out, "choose-takes.html"), "w", encoding="utf-8").write(page)
-print(os.path.join(out, "choose-takes.html"))
+open(os.path.join(out, workspace.name("choose-takes.html")), "w", encoding="utf-8").write(page)
+print(os.path.join(out, workspace.name("choose-takes.html")))

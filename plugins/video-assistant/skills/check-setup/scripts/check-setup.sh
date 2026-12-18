@@ -9,6 +9,8 @@
 #                  edit-short-video/assets/hyperframes-verified.txt); the first run downloads it.
 # Exit codes: 0 every installed skill has what it requires; 1 something a skill requires is missing; 2 wrong arguments.
 set -u
+HYPERFRAMES_CLI="${HYPERFRAMES_CLI:-$(python3 "$(dirname "$0")/../../analyze-video/scripts/video_context.py" hyperframes)}"
+CHROME_BIN="${CHROME_BIN:-$(python3 "$(dirname "$0")/../../analyze-video/scripts/video_context.py" chrome)}"
 run_hf=0
 case "${1:-}" in
   "") ;;

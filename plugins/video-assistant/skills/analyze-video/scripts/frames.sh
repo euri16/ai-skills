@@ -7,10 +7,11 @@
 # this script writes. Without Chrome or without a video stream it stops before extracting anything and says why.
 # Colors: $CONTACT_SHEET_BG and $CONTACT_SHEET_ACCENT (hex); the defaults are a neutral palette.
 set -euo pipefail
+CHROME_BIN="${CHROME_BIN:-$(python3 "$(dirname "$0")/video_context.py" chrome)}"
 if [ "$#" -lt 2 ]; then sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1; fi
 video="$1"; out="$2"; shift 2
 find_chrome() {
-  if [ -n "${CHROME_BIN:-}" ]; then echo "$CHROME_BIN"; return; fi
+  if [ -n "${CHROME_BIN:-}" ]; then command -v "$CHROME_BIN" || echo "$CHROME_BIN"; return; fi
   mac="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
   if [ -x "$mac" ]; then echo "$mac"; return; fi
   for c in google-chrome google-chrome-stable chromium chromium-browser; do
@@ -51,7 +52,9 @@ figcaption{position:absolute;left:10px;top:10px;background:$accent;color:$bg;pad
 HTML
 abs="$(cd "$out" && pwd)"; log="$abs/.chrome.log"
 rm -f "$abs/contact.png"
-"$chrome" $nosandbox --headless=new --disable-gpu --allow-file-access-from-files \
+profile=$(mktemp -d)
+trap 'rm -rf "$profile"' EXIT
+"$chrome" $nosandbox --user-data-dir="$profile" --headless=new --disable-gpu --allow-file-access-from-files \
   --hide-scrollbars --force-device-scale-factor=1 --window-size="$w,$h" --virtual-time-budget=4000 \
   --screenshot="$abs/contact.png" "file://$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$abs/contact.html")" >"$log" 2>&1 || true
 if [ ! -s "$abs/contact.png" ]; then

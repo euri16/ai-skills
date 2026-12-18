@@ -9,6 +9,19 @@ It comes in two variants, chosen with the script:
 
 This file holds what is specific to the format. Everything it does not mention is the same as in a talking-head piece and lives in the other references: brand tokens, canvas and zones, type scale, motion and sound numbers in `visual-system.md`; the project, the recipes, the render and the final encode in `hyperframes-recipes.md`; the review and the export preset in `quality-control.md`.
 
+## Generate the project from JSON
+
+Run `python3 scripts/build-visual.py scenes.json <project>` from the workspace with the script's full path. It rewrites the composition and copies assets. Paths in the spec start at the workspace root.
+
+```json
+{"music":"media/audio/music/bed.wav","volume":0.2,
+ "scenes":[{"text":"A cup of flour","image":"media/broll/cup.jpg","visual":0.6},
+           {"text":"How much does it weigh?","transition":"side"}],
+ "sounds":[{"scene":2,"file":"media/audio/sfx/hit.wav","duration":0.4}]}
+```
+
+The builder times reading at 30 fps. Override a scene with `seconds`. Sound cues use one-based scenes and optional `offset` and `volume`. Supply a leveled bed long enough for the piece. For narration, build the voice master first, set `"voice":true`, give each scene its zero-based `word` index, add `times` for the hook words and supply `captions` with `start`, `duration` and `text`. Review the kit (the fallback palette is fictional), framing and levels, then run `verify-scenes.py` and the usual HyperFrames checks.
+
 ## What changes from a talking-head piece
 
 | Step | Talking head | Visual video with voice-over | Visual video without voice |

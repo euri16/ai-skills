@@ -22,6 +22,10 @@ import html
 import json
 import os
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "analyze-video/scripts"))
+import video_context as workspace
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from script_pages import (fill, load_labels, parse_hooks, parse_script, render_page, script_json,  # noqa: E402
@@ -36,15 +40,15 @@ def main():
     args = parser.parse_args()
 
     piece = os.path.abspath(args.piece)
-    script_path = os.path.join(piece, "script.md")
+    script_path = os.path.join(piece, workspace.name("script.md"))
     if not os.path.isfile(script_path):
-        sys.exit(f"{piece} has no script.md")
-    out_dir = os.path.abspath(args.output) if args.output else os.path.join(piece, "edit", "script")
+        sys.exit(f"{piece} has no {workspace.name('script.md')}")
+    out_dir = os.path.abspath(args.output) if args.output else os.path.join(piece, workspace.name("edit"), workspace.name("script"))
     os.makedirs(out_dir, exist_ok=True)
     labels = load_labels(out_dir)
 
     script = parse_script(script_path)
-    chosen_in_hooks, rounds, hooks = parse_hooks(os.path.join(piece, "hooks.md"), labels)
+    chosen_in_hooks, rounds, hooks = parse_hooks(os.path.join(piece, workspace.name("hooks.md")), labels)
 
     # The hook of the script: hooks.md's status line, the agreed plan, or else the recommended one
     original = chosen_in_hooks or script["hook_id_hint"]
@@ -62,7 +66,7 @@ def main():
                 h.update(line=current["line"], second=current["second"])
                 h.update({k: current[k] for k in ("template", "frame0", "on_screen_text", "delivery") if current[k]})
 
-    state_path = os.path.join(out_dir, "script-state.json")
+    state_path = os.path.join(out_dir, workspace.name("script-state.json"))
     previous = ""
     if os.path.isfile(state_path):
         try:
@@ -90,7 +94,7 @@ def main():
     render_page("review-script.html",
                 {"TITLE": html.escape(script["title"]), "SUMMARY": html.escape(summary), "RECORD_LINK": link,
                  "DATA_JSON": script_json(data)},
-                labels, os.path.join(out_dir, "review-script.html"))
+                labels, os.path.join(out_dir, workspace.name("review-script.html")))
 
 
 if __name__ == "__main__":
