@@ -20,7 +20,7 @@ Run `python3 scripts/build-visual.py scenes.json <project>` from the workspace w
  "sounds":[{"scene":2,"file":"media/audio/sfx/hit.wav","duration":0.4}]}
 ```
 
-The builder times reading at 30 fps. Override a scene with `seconds`. Sound cues use one-based scenes and optional `offset` and `volume`. Supply a leveled bed long enough for the piece. For narration, build the voice master first, set `"voice":true`, give each scene its zero-based `word` index, add `times` for the hook words and supply `captions` with `start`, `duration` and `text`. Review the kit (the fallback palette is fictional), framing and levels, then run `verify-scenes.py` and the usual HyperFrames checks.
+The builder times reading at 30 fps. Override a scene with `seconds`. Use `emphasis` for a literal phrase in the headline. Image IDs follow `s1-lead`, `s2-lead`, etc. Sound cues use one-based scenes and optional `offset` and `volume`. Supply a leveled bed long enough for the piece. For narration, build the voice master first, set `"voice":true`, give each scene its zero-based `word` index, add `times` for the hook words and supply `captions` with `start`, `duration` and `text`. Review the kit (the fallback palette is fictional), framing and levels, then run `verify-scenes.py` and the usual HyperFrames checks.
 
 ## What changes from a talking-head piece
 

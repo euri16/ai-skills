@@ -1,8 +1,8 @@
 """Shared by review-script.py and record-script.py: reads script.md and hooks.md, holds the pages' texts and writes
 the pages.
 
-script.md and hooks.md have their headings, field names and column names in the user's language. The names below are
-the English and Spanish ones; for another language, add its names to SECTIONS and FIELDS (lowercase). The tables are
+script.md and hooks.md have their headings, field names and column names in the user's language. Map headings and
+labels in the workspace's video-assistant.json under fields. The tables are
 read by position, so their column names can be in any language: "For recording" is Clip | Part | Sentence | How to say
 it, and the alternatives of hooks.md are # | Template | What stops the scroll | Spoken line | Second line | Frame 0 |
 On-screen text | Score.
@@ -24,35 +24,39 @@ import video_context as workspace
 HERE = os.path.dirname(os.path.abspath(__file__))
 STYLES = os.path.join(HERE, "../../analyze-video/assets/preview-base.css")
 
+def labels_for(*keys):
+    return {workspace.field(key).lower() for key in keys}
+
+
 SECTIONS = {
-    "plan": {"agreed plan", "plan acordado"},
-    "concept": {"concept", "concepto"},
-    "hook": {"hook", workspace.field("Hook").lower()},
-    "spoken": {"spoken script", "guion hablado"},
-    "recording": {"for recording", "para grabar"},
-    "unified": {"unified script", "guion unificado"},
+    "plan": labels_for("Agreed plan"),
+    "concept": labels_for("Concept"),
+    "hook": labels_for("Hook"),
+    "spoken": labels_for("Spoken script"),
+    "recording": labels_for("For recording"),
+    "unified": labels_for("Unified script"),
 }
 
 FIELDS = {
-    "status": {"status", "estado", workspace.field("Status").lower()},
-    "date": {"date", "fecha"},
-    "template": {"template", "type", "hook type", "tipo", "tipo de hook", "plantilla"},
-    "line": {"spoken line", "line", "frase hablada", "frase"},
-    "second": {"second line", "second sentence", "segunda frase", "segunda línea"},
-    "frame0": {"first frame", "frame 0", "primer frame"},
-    "on_screen_text": {"on-screen text", "on screen text", "texto en pantalla"},
-    "delivery": {"delivery"},
-    "why": {"why this one", "why not", "por qué este", "por qué no"},
-    "say": {"say", "voice-over", "voice over", "dices", "voz en off"},
-    "on_screen": {"on screen", "se ve"},
-    "sound": {"sound", "suena"},
-    "words": {"words", "total words", "palabras"},
+    "status": labels_for("Status"),
+    "date": labels_for("Date"),
+    "template": labels_for("Template", "Type", "Hook type"),
+    "line": labels_for("Spoken line", "Line"),
+    "second": labels_for("Second line", "Second sentence"),
+    "frame0": labels_for("First frame", "Frame 0"),
+    "on_screen_text": labels_for("On-screen text", "On screen text"),
+    "delivery": labels_for("Delivery"),
+    "why": labels_for("Why this one", "Why not"),
+    "say": labels_for("Say", "Voice-over", "Voice over"),
+    "on_screen": labels_for("On screen"),
+    "sound": labels_for("Sound"),
+    "words": labels_for("Words", "Total words"),
 }
 
-NONE_WORDS = ("none", "ninguna", "ninguno", "—", "–", "-")
-OPEN_WORDS = r"\b(open|abierta)\b"
-ROUND_WORDS = r"\b(?:round|ronda)\s+(\d+)\s*(?::\s*(.+))?"
-CHOSEN_WORDS = r"\b(?:chosen|elegido)\b\D*?(\d+)"
+NONE_WORDS = labels_for("none") | {"—", "–", "-"}
+OPEN_WORDS = rf"\b{re.escape(workspace.field('open'))}\b"
+ROUND_WORDS = rf"\b{re.escape(workspace.field('Round'))}\s+(\d+)\s*(?::\s*(.+))?"
+CHOSEN_WORDS = rf"\b{re.escape(workspace.field('chosen'))}\b\D*?(\d+)"
 
 LABELS = {
     "lang": "en",
@@ -233,7 +237,7 @@ def render_page(template_name, values, labels, out_path):
                  "from it and are served by its serve-choice-page.py)")
     page = read(os.path.join(HERE, "../assets", template_name))
     page = page.replace('fetch("script-state.json",', 'fetch(' + script_json(workspace.name("script-state.json")) + ',')
-    values = dict(values, BASE_STYLES=read(STYLES), LABELS_JSON=script_json(labels))
+    values = dict(values, BASE_STYLES=read(STYLES), LABELS_JSON=script_json(labels), HOOK_LABEL=script_json(workspace.field("Hook")))
     values.update({"L." + k: html.escape(v) for k, v in labels.items()})
     placeholder = re.compile(r"\{\{([A-Za-z_.]+)\}\}")
     missing = sorted(set(placeholder.findall(page)) - set(values))
@@ -261,7 +265,7 @@ def unquote(s):
 
 
 def second_line(s):
-    """A second line written as "none", "ninguna" or a dash means there is none."""
+    """A second line written as "none" or a dash means there is none."""
     s = unquote(s)
     return "" if not s or s.lower().split(" ")[0].rstrip(".,;:") in NONE_WORDS else s
 
@@ -408,7 +412,7 @@ def parse_script(path):
         if s:
             out["notes"].append(plain(s.lstrip("-* ")))
     speaker = next((i for i, h in enumerate(headers)
-                    if plain(h).casefold() in {"speaker", "who", "quién", "quien"}), None)
+                    if plain(h).lower() in labels_for("Speaker", "Who")), None)
     if len(headers) - int(speaker is not None) >= 3:
         for r in rows:
             who = plain(r.pop(speaker)) if speaker is not None else ""
@@ -439,7 +443,7 @@ def parse_script(path):
         if f and f[0] in ("say", "on_screen", "on_screen_text", "sound"):
             beat[f[0]] = unquote(f[1]) if f[0] == "say" else plain(f[1])
 
-    m = re.search(r"(?:chosen hook|hook elegido)[^:\n]*:\s*(?:el\s*)?#?(\d+)", sec.get("plan", ""), re.I)
+    m = re.search(rf"{re.escape(workspace.field('Chosen hook'))}[^:\n]*:[^\d\n]*(\d+)", sec.get("plan", ""), re.I)
     if m:
         out["hook_id_hint"] = m.group(1)
     return out

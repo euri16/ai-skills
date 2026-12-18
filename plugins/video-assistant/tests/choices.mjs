@@ -27,3 +27,23 @@ for (const file of ['analyze-video/assets/choose-takes.html', 'find-video-audio/
   assert.equal(inputs[2].checked, true);
   assert.equal(context.restoreFailed, false);
 }
+
+// Retrying a failed hook read must not undo a pick made while the retry is in flight.
+{
+  const page = fs.readFileSync(new URL('../skills/write-short-video-script/assets/review-script.html', import.meta.url), 'utf8');
+  const restore = page.slice(page.indexOf('  function restoreHook()'), page.indexOf('  if (live) {\n    restoreHook();'));
+  const retry = page.slice(page.indexOf('  let restoreFailed'), page.indexOf('  bannerRetry.addEventListener'));
+  const pick = page.slice(page.indexOf('  function selectHook('), page.indexOf('  document.getElementById("hooks-grid").addEventListener("click"'));
+  let attempts = 0;
+  const context = vm.createContext({
+    fetch: async () => ++attempts === 1 ? {ok:false, status:500} : {ok:true, json:()=>({hook:'old'})},
+    hookById:new Map([['old', {}]]), selectedId:'initial', roundOf:()=>1,
+    setStatus(){}, renderHero(){}, renderHooksList(){}, renderScript(){}, t(){}, saveHook(){}
+  });
+  vm.runInContext(retry + restore + pick + 'restoreHook()', context);
+  await setImmediate();
+  vm.runInContext('retrySave(); selectHook("new")', context);
+  await setImmediate();
+  assert.equal(attempts, 2);
+  assert.equal(context.selectedId, 'new');
+}

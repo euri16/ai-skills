@@ -24,10 +24,8 @@ A portrait mask is binary, and its edge shows stair steps on hair and cheeks: a 
 opening a halo.
 """
 import argparse, json, os, platform, shlex, shutil, subprocess, sys, tempfile
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "analyze-video/scripts"))
-import video_context as workspace
+from edit_workspace import workspace
 
 SKILL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAC = platform.system() == "Darwin"

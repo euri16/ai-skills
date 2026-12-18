@@ -7,11 +7,14 @@
 # let an unprivileged user start Chrome's sandbox; it only renders local pages of the workspace.
 # Exits 2 on a missing HTML file, browser or python3, 1 if Chrome does not write the image.
 set -euo pipefail
-CHROME_BIN="${CHROME_BIN:-$(python3 "$(dirname "$0")/../../analyze-video/scripts/video_context.py" chrome)}"
 usage="Usage: render.sh <file.html> <output.png> [width] [height] [query]"
 case "${1:-}" in -h|--help) echo "$usage"; exit 0;; esac
 [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }
 html="$1"; out="$2"; w="${3:-1080}"; h="${4:-1920}"; q="${5:-}"
+context="$(dirname "$0")/../../analyze-video/scripts/video_context.py"
+if [ -f "$context" ] && command -v python3 >/dev/null; then
+  CHROME_BIN="${CHROME_BIN:-$(python3 "$context" chrome)}"
+fi
 find_chrome() {
   if [ -n "${CHROME_BIN:-}" ]; then echo "$CHROME_BIN"; return; fi
   mac="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"

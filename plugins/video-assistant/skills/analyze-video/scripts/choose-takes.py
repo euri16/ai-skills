@@ -53,7 +53,7 @@ if not os.path.exists(sj):
     json.dump(draft, open(sj, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(f"Draft of sentences in {sj}: review clip, part, sentence and takes.")
 rows = json.load(open(sj, encoding="utf-8"))
-workspace.check_choices(rows)
+workspace.check_choices(rows, "takes")
 template = open(os.path.join(HERE, "../assets/choose-takes.html"), encoding="utf-8").read()
 styles = open(os.path.join(HERE, "../assets/preview-base.css"), encoding="utf-8").read()
 FAVORITE, NOTE = html.escape(label("favorite")), html.escape(label("note"))

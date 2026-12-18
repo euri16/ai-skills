@@ -17,6 +17,7 @@ rec, tdir, out = sys.argv[1:4]
 which = sys.argv[4] if len(sys.argv) > 4 else "chosen"
 os.makedirs(out, exist_ok=True)
 sentences = json.load(open(os.path.join(tdir, workspace.name("sentences.json"))))
+workspace.check_choices(sentences, "takes")
 def take_file(row, k):
     """File of take k of a row: the row's own, or the one "take_file" gives for that take (the takes of one sentence can
     come from several clips)."""

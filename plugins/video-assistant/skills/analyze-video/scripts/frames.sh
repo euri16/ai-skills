@@ -7,9 +7,12 @@
 # this script writes. Without Chrome or without a video stream it stops before extracting anything and says why.
 # Colors: $CONTACT_SHEET_BG and $CONTACT_SHEET_ACCENT (hex); the defaults are a neutral palette.
 set -euo pipefail
-CHROME_BIN="${CHROME_BIN:-$(python3 "$(dirname "$0")/video_context.py" chrome)}"
 if [ "$#" -lt 2 ]; then sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1; fi
 video="$1"; out="$2"; shift 2
+context="$(dirname "$0")/video_context.py"
+if [ -f "$context" ] && command -v python3 >/dev/null; then
+  CHROME_BIN="${CHROME_BIN:-$(python3 "$context" chrome)}"
+fi
 find_chrome() {
   if [ -n "${CHROME_BIN:-}" ]; then command -v "$CHROME_BIN" || echo "$CHROME_BIN"; return; fi
   mac="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"

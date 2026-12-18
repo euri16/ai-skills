@@ -528,6 +528,7 @@ body.hide-cues .rec-props-wrap { display: none; }
 <script>
 const RECORD_DATA = {{DATA_JSON}};
 const L = {{LABELS_JSON}};
+const isHook = text => String(text || "").toLowerCase().startsWith({{HOOK_LABEL}}.toLowerCase());
 
 (() => {
   const t = (key, values = {}) => String(L[key] ?? key).replace(/\{(\w+)\}/g, (m, k) => (k in values ? values[k] : m));
@@ -847,7 +848,7 @@ const L = {{LABELS_JSON}};
         const hooks = (row && row.hooks) || {};
         const chosen = row && hooks[row.chosen];
         const favorite = row && hooks[row.favorite];
-        const clip = clips.find(c => /^hook/i.test(c.part || ""));
+        const clip = clips.find(c => isHook(c.part));
         if (!chosen || !favorite || !clip || String(row.chosen) === String(row.favorite)) return;
         if (!norm(clip.sentence).startsWith(norm(favorite.line))) return;
         clip.sentence = hookText(chosen);

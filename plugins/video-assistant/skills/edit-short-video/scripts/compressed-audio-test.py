@@ -20,10 +20,8 @@ HE-AAC encoder, the first one found: ffmpeg's libfdk_aac, ffmpeg's aac_at (macOS
 Exit code 0 when done, 1 on an error, 2 for wrong arguments.
 """
 import argparse, datetime, glob, hashlib, html, json, os, re, shutil, subprocess, sys, tempfile
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "analyze-video/scripts"))
-import video_context as workspace
+from edit_workspace import workspace
 
 VIDEO = ["-vf", "scale=720:1280:flags=lanczos", "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-pix_fmt", "yuv420p"]
 
@@ -61,7 +59,8 @@ def export_of(piece, given):
         if not os.path.isfile(given):
             fail(f"file not found: {given}")
         return given
-    found = [f for f in sorted(glob.glob(os.path.join(piece, workspace.name("export"), "*.mp4"))) if not f.endswith(("-light.mp4", "-buffer.mp4", "-archive.mp4"))]
+    excluded = tuple(workspace.name(s) for s in ("-light.mp4", "-buffer.mp4", "-archive.mp4"))
+    found = [f for f in sorted(glob.glob(os.path.join(piece, workspace.name("export"), "*.mp4"))) if not f.endswith(excluded)]
     if not found:
         fail(f"no .mp4 in {os.path.join(piece, workspace.name('export'))}")
     if len(found) > 1:

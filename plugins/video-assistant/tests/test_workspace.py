@@ -37,41 +37,41 @@ class Workspace(unittest.TestCase):
     def test_pages(self):
         for custom in (False, True):
             if custom:
-                self.config(names={"script.md": "guion.md", "edit": "edicion", "script": "guion",
-                                   "script-state.json": "estado.json"})
-            script = self.root / ("guion.md" if custom else "script.md")
-            script.write_text("# Test\n## Para grabar\n| Clip | Parte | Quién | Frase | Cómo |\n"
-                              "|---|---|---|---|---|\n| 01 | Hook | Ana | Hola | Alto |\n"
-                              "| 02 | B1 | Tom | Hola Ana | Bajo |\n")
-            folder = self.root / ("edicion/guion" if custom else "edit/script")
+                self.config(names={"script.md": "draft.md", "edit": "post", "script": "draft",
+                                   "script-state.json": "state.json"})
+            script = self.root / ("draft.md" if custom else "script.md")
+            script.write_text("# Test\n## For recording\n| Clip | Part | Speaker | Sentence | How |\n"
+                              "|---|---|---|---|---|\n| 01 | Hook | Ann | Hello | Loud |\n"
+                              "| 02 | B1 | Tom | Hello Ann | Quiet |\n")
+            folder = self.root / ("post/draft" if custom else "edit/script")
             for page in ("review-script", "record-script"):
                 self.command(sys.executable, SKILLS / f"write-short-video-script/scripts/{page}.py", self.root)
                 html = (folder / f"{page}.html").read_text()
-                self.assertIn("Hola Ana", html)
+                self.assertIn("Hello Ann", html)
                 self.assertIn("Tom", html)
                 for js in re.findall(r"<script>(.*?)</script>", html, re.S):
                     (self.root / "page.js").write_text(js)
                     self.command("node", "--check", "page.js")
-            self.assertIn("estado.json" if custom else "script-state.json", html)
+            self.assertIn("state.json" if custom else "script-state.json", html)
             script.unlink()
 
     def test_analysis_and_launchers(self):
-        self.config(names={"takes.json": "tomas.json", "sentences.json": "frases.json",
-                           "choose-takes.html": "elegir.html", "sounds.json": "sonidos.json",
-                           "choose-sounds.html": "oir.html"},
+        self.config(names={"takes.json": "attempts.json", "sentences.json": "lines.json",
+                           "choose-takes.html": "pick.html", "sounds.json": "audio.json",
+                           "choose-sounds.html": "listen.html"},
                     commands={"chrome": "scripts/chrome", "matte": "tool {video} --out {masks}",
                               "transcribe": "tool {audio}"})
         scripts = SKILLS / "analyze-video/scripts"
-        (self.root / "tomas.json").write_text("[]")
+        (self.root / "attempts.json").write_text("[]")
         self.command(sys.executable, scripts / "choose-takes.py", ".", ".", ".")
-        self.assertTrue((self.root / "elegir.html").exists())
-        self.assertEqual((self.root / "frases.json").read_text(), "[]")
+        self.assertTrue((self.root / "pick.html").exists())
+        self.assertEqual((self.root / "lines.json").read_text(), "[]")
         row = dict(clip="01", time="0", moment="One", on_screen="A", spoken="B",
                    purpose="C", options=[dict(file="cue.wav", note="D")])
         (self.root / "cue.wav").touch()
-        (self.root / "sonidos.json").write_text(json.dumps([row]))
+        (self.root / "audio.json").write_text(json.dumps([row]))
         self.command(sys.executable, SKILLS / "find-video-audio/scripts/choose-sounds.py", ".")
-        self.assertTrue((self.root / "oir.html").exists())
+        self.assertTrue((self.root / "listen.html").exists())
         self.assertEqual(self.command(sys.executable, scripts / "video_context.py", "chrome").strip(),
                          str(self.root / "scripts/chrome"))
         self.env.pop("PORTRAIT_MATTE_CMD", None)
@@ -106,7 +106,7 @@ with page['ThreadingHTTPServer'](('127.0.0.1', 0), handler) as server:
     assert b'serif' in css and b'--font-text:var(--font-body)' in css
     client.request('GET', '/state')
     assert json.load(client.getresponse()) == {'01':'Take 1'}
-    old = '[{"clip":"01","elegida":"Toma 1"}]'
+    old = '[{"clip":"01","selection":"Pick 1"}]'
     state.write_text(old)
     client.request('POST', '/choose', '{"clip":"01","choice":"Take 2"}')
     assert client.getresponse().status >= 400 and state.read_text() == old
@@ -114,7 +114,7 @@ with page['ThreadingHTTPServer'](('127.0.0.1', 0), handler) as server:
 """, SKILLS / "analyze-video/scripts")
 
     def test_visual(self):
-        self.config(names={"cut.json": "corte.json"}, paths={"tokens": "kit.css"},
+        self.config(names={"cut.json": "timeline.json"}, paths={"tokens": "kit.css"},
                     tokens={"--font-text": "--font-body"})
         (self.root / "kit.css").write_text(":root{--font-body:serif}")
         (self.root / "music.wav").touch()
@@ -123,7 +123,7 @@ with page['ThreadingHTTPServer'](('127.0.0.1', 0), handler) as server:
         for voiced in (False, True):
             if voiced:
                 (out / "voice.wav").touch()
-                (out / "corte.json").write_text(json.dumps({"master": "voice.wav", "duration": 5,
+                (out / "timeline.json").write_text(json.dumps({"master": "voice.wav", "duration": 5,
                     "segments": [{"words": [{"w": "A", "t0": 0}, {"w": "C", "t0": 3}]}]}))
                 spec.update(voice=True, captions=[{"text": "C", "start": 3, "duration": 1}])
                 for i, scene in enumerate(spec["scenes"]):
@@ -142,16 +142,113 @@ with page['ThreadingHTTPServer'](('127.0.0.1', 0), handler) as server:
         }}});""")
         for custom in (False, True):
             if custom:
-                self.config(names={"social": "piezas", "piece.md": "ficha.md"},
-                            fields={"Status": "Estado (canal)", "Buffer": "Id", "scheduled": "programado",
-                                    "error in Buffer": "fallo"})
-            record = self.root / ("piezas/x/ficha.md" if custom else "social/x/piece.md")
+                self.config(names={"social": "posts", "piece.md": "record.md"},
+                            fields={"Status": "State (channel)", "Buffer": "Id", "scheduled": "queued",
+                                    "error in Buffer": "failed"})
+            record = self.root / ("posts/x/record.md" if custom else "social/x/piece.md")
             record.parent.mkdir(parents=True)
-            status = "Estado (canal): programado" if custom else "Status: scheduled"
+            status = "State (channel): queued" if custom else "Status: scheduled"
             key = "Id" if custom else "Buffer"
             record.write_text(f"# Example\n## Instagram\n- {status} (2026-01-02 12:00, UTC).\n- {key}: abc\n")
             self.command("node", "--import", mock, SKILLS / "schedule-social-piece/scripts/schedule.mjs",
                          "sync", "x", "--write")
             text = record.read_text()
-            self.assertIn("Estado (canal): fallo" if custom else "Status: error in Buffer", text)
+            self.assertIn("State (channel): failed" if custom else "Status: error in Buffer", text)
             self.assertIn("$& offline", text)
+
+    def test_isolated_tools(self):
+        import shutil
+        for skill in ("edit-short-video", "design-reel-cover", "check-setup"):
+            shutil.copytree(SKILLS / skill, self.root / skill, ignore=shutil.ignore_patterns("__pycache__"))
+        self.command(sys.executable, "edit-short-video/scripts/build-cut.py", "--help")
+        self.env.pop("HYPERFRAMES_CLI", None)
+        self.command("bash", "edit-short-video/scripts/verify-hyperframes.sh")
+        tools = self.root / "tools"
+        tools.mkdir()
+        (tools / "sed").symlink_to(shutil.which("sed"))
+        self.env["PATH"] = str(tools)
+        for script in ("design-reel-cover/scripts/render.sh", "design-reel-cover/scripts/compare.sh",
+                       "check-setup/scripts/check-setup.sh", "edit-short-video/scripts/verify-hyperframes.sh"):
+            self.command("/bin/bash", script, "--help")
+
+    def test_spaced_root(self):
+        root = self.root / "two words"
+        (root / "bin").mkdir(parents=True)
+        self.env["WORKSPACE_ROOT"] = str(root)
+        self.env.pop("HYPERFRAMES_CLI", None)
+        version = (EDIT.parent / "assets/hyperframes-verified.txt").read_text().split()[0]
+        tool = root / "bin/tool"
+        tool.write_text(f'#!/bin/sh\n[ "$1" = "a b" ] && [ "$2" = "--version" ] && echo {version}\n')
+        tool.chmod(0o700)
+        (root / "video-assistant.json").write_text(json.dumps({"commands": {
+            "chrome": "bin/tool", "hyperframes": 'bin/tool "a b"', "transcribe": "bin/tool {audio}"}}))
+        scripts = SKILLS / "analyze-video/scripts"
+        self.assertEqual(self.command(sys.executable, scripts / "video_context.py", "chrome").strip(), str(tool))
+        self.assertIn("verified", self.command("bash", EDIT / "verify-hyperframes.sh"))
+        self.command(sys.executable, "-c", """
+import shlex, sys
+sys.path.insert(0,sys.argv[1])
+import video_context as w
+assert shlex.split(w.command('transcribe')) == [sys.argv[2], '{audio}']
+""", scripts, tool)
+
+    def test_registry(self):
+        self.env.pop("BUFFER_STATE_DIR", None)
+        self.config(paths={"bufferRegistry": "operations/uploads.json"})
+        cli = SKILLS / "buffer-api/scripts/buffer.mjs"
+        self.assertEqual(json.loads(self.command("node", cli, "media", "list"))["registry"], "operations/uploads.json")
+        self.env["BUFFER_STATE_DIR"] = "cache"
+        self.assertEqual(json.loads(self.command("node", cli, "media", "list"))["registry"], "cache/media.json")
+
+    def test_custom_script(self):
+        self.config(fields={"For recording": "Recording notes", "Speaker": "Presenter", "Date": "Day"})
+        (self.root / "script.md").write_text("# Test\n- Day: 2026-10-10\n## Recording notes\n"
+            "| Clip | Part | Sentence | How | Presenter |\n| 1 | Hook | Hello | Fast | Molly |\n| 2 | B1 | World |\n")
+        self.command(sys.executable, SKILLS / "write-short-video-script/scripts/review-script.py", ".")
+        page = (self.root / "edit/script/review-script.html").read_text()
+        for word in ("Molly", "World", "2026-10-10"):
+            self.assertIn(word, page)
+
+    def test_kit_and_sound(self):
+        self.config(paths={"tokens":"design/tokens.css", "fonts":"fonts/fonts.css"},
+                    tokens={"--bg-rgb":[1, 2, 3], "--accent-rgb":[255, 0, 0]})
+        for d in ("design", "fonts"):
+            (self.root / d).mkdir()
+        (self.root / "fonts/fonts.css").write_text(":root{--font-body:serif}")
+        (self.root / "design/tokens.css").write_text('@import url("../fonts/fonts.css");')
+        (self.root / "bed.wav").touch()
+        (self.root / "spec.json").write_text(json.dumps({"music":"bed.wav",
+            "scenes":[{"text":"Blue sky", "emphasis":"sky"}],
+            "sounds":[{"file":"bed.wav","scene":1,"duration":0.1,"offset":-1}]}))
+        self.command(sys.executable, EDIT / "build-visual.py", "spec.json", "project")
+        css = (self.root / "project/assets/brand.css").read_text()
+        self.assertNotIn("../fonts", css)
+        self.assertIn("--bg-rgb:1,2,3", css)
+        page = (self.root / "project/index.html").read_text()
+        self.assertNotIn('data-start="-', page)
+        self.assertIn("<em>sky</em>", page)
+        self.command(sys.executable, EDIT / "verify-scenes.py", "project")
+
+    def test_schedule_inputs(self):
+        # Exercise the actual CLI with a stub for its child processes. No network or uploads.
+        self.config(names={"export":"delivery", "-archive.mp4":"-backup.mp4", "-light.mp4":"-small.mp4"},
+                    fields={"Status":"State", "approved":"ready", "AI":"Synthetic", "yes":"confirmed"})
+        folder = self.root / "social/item"
+        (folder / "delivery").mkdir(parents=True)
+        for suffix in ("backup", "small", "final"):
+            (folder / "delivery" / f"item-{suffix}.mp4").touch()
+        (folder / "edit").mkdir()
+        (folder / "edit/compressed-audio.json").write_text(json.dumps({
+            "sha1":"da39a3ee5e6b4b0d3255bfef95601890afd80709", "listened":True, "export":"delivery/item-final.mp4"}))
+        (folder / "piece.md").write_text("# Test\n- Synthetic: confirmed.\n## Instagram\n- State: ready.\n"
+                                         "Caption:\n```\nTest\n```\n")
+        mock = self.root / "mock.mjs"
+        mock.write_text("""import cp from 'node:child_process';
+import {syncBuiltinESMExports} from 'node:module';
+cp.spawnSync = (cmd, args) => ({status:0, stderr:'', stdout:cmd === 'node' ?
+  JSON.stringify({plan:{ai:args.includes('--ai')}}) : JSON.stringify({format:{duration:2},streams:[{codec_type:'video',r_frame_rate:'30/1'}]})});
+syncBuiltinESMExports();""")
+        cli = SKILLS / "schedule-social-piece/scripts/schedule.mjs"
+        result = json.loads(self.command("node", "--import", mock, cli, "plan", "item", "--now"))["results"][0]
+        self.assertTrue(result["plan"]["ai"])
+        self.assertTrue(result["video"].endswith("item-final.mp4"))

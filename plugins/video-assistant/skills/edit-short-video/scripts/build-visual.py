@@ -5,11 +5,9 @@ import json
 import math
 import re
 import shutil
-import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "analyze-video/scripts"))
-import video_context as workspace
+from edit_workspace import workspace
 
 TEMPLATE = Path(__file__).resolve().parents[1] / "assets/visual-video"
 OVERLAP = {"behind": 15, "side": 21, "object": 21}
@@ -47,6 +45,8 @@ def build(spec, out):
         if mode == "object" and (not i or not scene.get("image") or not scenes[i-1].get("image")):
             raise ValueError("An object transition needs an image on both sides")
     cut = json.loads((out / workspace.name("cut.json")).read_text()) if spec.get("voice") else None
+    if cut and not spec.get("captions"):
+        raise ValueError("Narration needs captions with start, duration and text")
     starts = timing(scenes, cut)
     total = seconds(starts[-1])
     assets = out / "assets"
@@ -72,10 +72,14 @@ def build(spec, out):
                      f'data-visual-seconds="{float(scene.get("visual", 0))}" data-transition="{mode}"{word}>'
                      '<div class="stage">')
         times = " ".join(str(float(t)) for t in scene.get("times", []))
-        parts.append(f'<h1 class="headline read words" data-times="{times}">{escape(scene["text"])}</h1>')
+        title = escape(scene["text"])
+        if scene.get("emphasis"):
+            phrase = escape(scene["emphasis"])
+            title = title.replace(phrase, f"<em>{phrase}</em>", 1)
+        parts.append(f'<h1 class="headline read words" data-times="{times}">{title}</h1>')
         if scene.get("image"):
             src = media(scene["image"], "images", f"s{i+1}")
-            parts.append(f'<div class="shot lead"><div class="shot-in"><img src="{src}"></div></div>')
+            parts.append(f'<div id="s{i+1}-lead" class="shot lead"><div class="shot-in"><img src="{src}"></div></div>')
         parts.append('</div></div>')
     if cut:
         if not (out / "voice.wav").is_file():
@@ -93,18 +97,30 @@ def build(spec, out):
         if not 1 <= cue["scene"] <= len(scenes):
             raise ValueError("Sound scene numbers start at 1 and must exist")
         src = media(cue["file"], "sfx", f"cue-{i}")
-        start = starts[cue["scene"]-1] / 30 + cue.get("offset", 0)
+        start = max(0, starts[cue["scene"]-1] / 30 + cue.get("offset", 0))
         parts.append(f'<audio id="sfx-{i}" src="{src}" data-start="{start}" data-duration="{float(cue["duration"])}" '
                      f'data-track-index="{11+i}" data-volume="{float(cue.get("volume", 1))}"></audio>')
 
     page = (TEMPLATE / "index.html").read_text()
     head, _, tail = page.split("<!-- scenes -->")
-    head = head.replace('data-duration="20.2"', f'data-duration="{total}"')
+    for element in ("root", "backdrop"):
+        pattern = rf'(<div\b(?=[^>]*\bid="{element}")[^>]*\bdata-duration=")[^"]*"'
+        head, count = re.subn(pattern, lambda m: m[1] + total + '"', head)
+        if count != 1:
+            raise ValueError(f"Expected one duration on #{element} in the template")
     if cut:
         head = head.replace('id="root"', 'id="root" class="voiced"')
     tokens = workspace.resource("tokens", TEMPLATE / "assets/brand.css")
-    (assets / "brand.css").write_text(tokens.read_text() + workspace.aliases())
     fonts = workspace.fonts()
+    # The template links the copied font sheet directly. Drop its old relative import.
+    def font_import(match):
+        if (tokens.parent / match[1]).resolve() == fonts.resolve():
+            return ""
+        return match[0]
+
+    css = re.sub(r"""@import\s+(?:url\(\s*)?["']?([^"')\s;]+)["']?\s*\)?\s*;""",
+                 font_import, tokens.read_text(), flags=re.I)
+    (assets / "brand.css").write_text(css + workspace.aliases())
     if fonts.is_file():
         target = assets / "fonts"
         target.mkdir(exist_ok=True)
@@ -125,4 +141,7 @@ if __name__ == "__main__":
     parser.add_argument("spec", type=Path)
     parser.add_argument("project", type=Path)
     args = parser.parse_args()
-    build(json.loads(args.spec.read_text()), args.project)
+    try:
+        build(json.loads(args.spec.read_text()), args.project)
+    except ValueError as exc:
+        parser.error(str(exc))

@@ -12,7 +12,9 @@ All notable changes to the video-assistant plugin. The format follows [Keep a Ch
 
 ### Fixed
 
-- Retry loading take and sound choices without overwriting rows edited while waiting.
+- Retry loading take, sound and hook choices without overwriting changes made while waiting.
+- Keep standalone tools usable without the shared workspace reader. Resolve configured launchers from workspace paths with spaces.
+- Map local script headings, transcription filters, export suffixes and the Buffer registry through workspace settings.
 - Buffer requests respect HTTPS proxy settings on Node versions with built-in proxy support.
 
 ## [1.2.0] - 2026-12-18

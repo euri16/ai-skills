@@ -44,6 +44,7 @@ def from_script(path):
 
 def from_sentences(path, labels):
     rows = json.loads(read(path))
+    workspace.check_choices(rows, "recording")
     title = os.path.basename(os.path.abspath(os.path.join(os.path.dirname(path), "../..")))
     clips = []
     for i, r in enumerate(rows, 1):

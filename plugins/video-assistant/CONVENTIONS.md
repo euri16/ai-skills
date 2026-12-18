@@ -6,47 +6,43 @@ None of these files is mandatory. A skill reads what exists, skips what does not
 
 ## Workspace overrides
 
-Read `video-assistant.json` in the workspace root before using any skill. Run scripts there or set `WORKSPACE_ROOT` to its absolute path. Omitted keys keep the defaults below. Review launchers before running them. Never store secrets here.
+Read `video-assistant.json` in the workspace root before using any skill. Run scripts there or set `WORKSPACE_ROOT` to its absolute path. Omitted keys keep the defaults below. Install `analyze-video` alongside other skills for the shared Python and shell reader. Standalone editing and cover tools retain their defaults without it. Review launchers before running them. Never store secrets here.
 
 ```json
 {
   "paths": {
-    "brand": "brand-guide", "fonts": "brand-guide/assets/brand/fonts.css",
-    "tokens": "brand-guide/assets/brand/tokens.css", "logo": "brand-guide/assets/logo",
-    "voice": "brand-guide/voz.md", "motion": "brand-guide/visual-identity.md",
-    "ideation": "brand-guide/ideacion-visual.md", "editorial": "editorial",
-    "review": "operations/revision.md", "hooks": "editorial/referentes.md",
-    "concepts": "editorial/conceptos.md", "research": "operations/research-policy.md",
-    "integration": "operations/video.md", "workMedia": "/mnt/media"
+    "brand": "brand", "fonts": "brand/kit/fonts.css", "tokens": "brand/kit/tokens.css",
+    "logo": "brand/kit/logo", "voice": "brand/voice.md", "motion": "brand/movement.md",
+    "ideation": "brand/ideas.md", "editorial": "guides", "review": "operations/review.md",
+    "hooks": "guides/openings.md", "concepts": "guides/concepts.md",
+    "research": "operations/sources.md", "integration": "operations/video.md",
+    "workMedia": "/mnt/media", "bufferRegistry": "operations/buffer-media.json",
+    "pieceResearch": "notes/research.md"
   },
   "names": {
-    "piece.md": "ficha.md", "script.md": "guion.md", "series.md": "serie.md",
-    "source": "fuente", "recording": "grabacion", "edit": "edicion",
-    "analysis": "analisis", "takes": "tomas", "sentences.json": "frases.json",
-    "takes.json": "tomas.json", "words.json": "palabras.json", "cut.json": "corte.json",
-    "project": "proyecto", "tests": "pruebas", "slides": "grafica",
-    "compressed-audio.json": "audio-comprimido.json", "references": "referencias",
-    "inventory.md": "inventario.md", "log.md": "registro.md"
+    "piece.md": "record.md", "script.md": "draft.md", "source": "originals",
+    "edit": "post", "takes": "attempts", "sentences.json": "lines.json",
+    "-archive.mp4": "-backup.mp4", "inventory.md": "catalog.md"
   },
   "fields": {
-    "Status": "Estado", "Time zone": "Zona horaria", "Schedule": "Programación",
-    "Title": "Título", "Privacy": "Privacidad", "Category": "Categoría",
-    "AI": "IA", "yes": "sí", "Link": "Enlace", "approved": "aprobado",
-    "scheduled": "programado", "published": "publicado", "error in Buffer": "error en Buffer"
+    "Status": "State", "Schedule": "Publish at", "approved": "ready",
+    "For recording": "Recording notes", "Speaker": "Presenter"
   },
-  "tokens": {"--font-display": "--font-title", "--font-text": "--font-body"},
+  "fillerPhrases": ["remember to subscribe"],
+  "tokens": {"--font-display": "--font-title", "--font-text": "--font-body",
+             "--bg-rgb": [24, 30, 42], "--accent-rgb": [231, 109, 52]},
   "commands": {
     "transcribe": "transcribe {audio} --words --format json --language {language} --prompt {prompt}",
     "chrome": "scripts/chrome", "hyperframes": "scripts/hyperframes",
-    "matte": "gpu-job cutout {video} --out {masks}", "music": "gpu-job music"
+    "matte": "scripts/matte {video} --out {masks}", "music": "scripts/music"
   }
 }
 ```
 
-- **paths** locates resources from the root. Read the relevant guides, including integration instructions, before planning. A specific file wins over its parent folder. Use `workMedia` for working media as the integration guide directs.
-- **names** replaces individual workspace folder or file names everywhere in the layout, including examples in references. Use `cover-` for the cover prefix. Keep plugin files, URLs, HyperFrames internals and JSON data keys unchanged. For existing projects compare schemas before writing. Convert a copy of incompatible data and verify choices, cuts and approvals against the originals.
-- **fields** replaces record labels, section names and status words literally, including `Caption`, `Buffer`, `Source` and `Hook`. **tokens** maps CSS roles to local custom properties. Link the kit stylesheets and alias the roles in compositions.
-- **commands** replaces the corresponding example commands. Use an executable for Chrome and a CLI prefix for HyperFrames. Use a wrapper for shell logic. Environment overrides win. The transcription command prints Whisper JSON and the matte command writes numbered masks. The agent runs music and other optional tools as documented by the workspace.
+- **paths** locates resources from the root. Read the relevant guides, including integration instructions, before planning. A specific file wins over its parent folder. `hooks` replaces `editorial/hook-references.md`. Optional `concepts` and `integration` point to reference material and operating instructions. `workMedia` is an optional scratch folder. `tokens` replaces the template’s example CSS. `pieceResearch` is relative to each piece (default `research.md`). Keep `bufferRegistry` (default `.buffer-state/media.json`) out of git. `BUFFER_STATE_DIR` overrides it with that directory’s `media.json`.
+- **names** replaces individual workspace folder or file names everywhere in the layout, including examples in references. Use `cover-` for the cover prefix and `-archive.mp4`, `-light.mp4` or `-buffer.mp4` for export suffixes. Keep plugin files, URLs, HyperFrames internals and JSON data keys unchanged. For existing projects compare schemas before writing. Convert a copy of incompatible data and verify choices, cuts and approvals against the originals.
+- **fields** replaces record labels, section names and status words literally, including `Caption`, `Buffer`, `Source` and `Hook`. Use English keys from the script template (including `For recording` and `Speaker`) for script pages. Map `open`, `none`, `Round`, `chosen` and `Chosen hook` for spoken cues and hook choices. `fillerPhrases` extends the transcription filter with literal phrases. **tokens** maps CSS roles to local custom properties or RGB triples for `--bg-rgb` and `--accent-rgb`. Link the kit stylesheets and alias the roles in compositions.
+- **commands** replaces the corresponding example commands. Use a single executable for Chrome and a CLI prefix for HyperFrames. Executables containing a slash resolve from the root. Quote paths with spaces inside CLI prefixes. Use a wrapper for shell logic. Environment overrides win. The transcription command prints Whisper JSON and the matte command writes numbered masks. The agent runs music and other optional tools as documented by the workspace.
 
 ## Layout
 
@@ -65,6 +61,7 @@ brand-guide/
 editorial/
   pillars.md              content pillars
   <channel>.md            one guide per channel (instagram.md, linkedin.md, ...)
+  concepts.md             optional concepts for scripts (paths.concepts)
   hook-references.md      hooks from creators the user likes, analyzed (recommend-video-hook)
   series/<series>/series.md   plan of a recurring series (intro, cover composition)
 operations/

@@ -103,6 +103,7 @@ def load(name, required):
 
 rows = load(workspace.name("sounds.json"), True)
 if not isinstance(rows, list) or not rows: sys.exit("sounds.json has no rows: it must be a list with one row per moment")
+workspace.check_choices(rows, "sounds")
 labels = dict(LABELS)
 custom = load(workspace.name("labels.json"), False)
 if custom is not None:

@@ -39,10 +39,8 @@ is not centered between the graphic and the hair (more than 24 px difference). W
 Leaves space-map.png (one column per beat) and space-map.md with the result of each check. Exit code 1 if a beat fails.
 """
 import argparse, json, os, re, subprocess, sys, tempfile
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "analyze-video/scripts"))
-import video_context as workspace
+from edit_workspace import workspace
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 ap.add_argument("spec", help="space.json")
@@ -216,7 +214,7 @@ for n, b in enumerate(beats):
     cv2.putText(img, name.encode("ascii", "ignore").decode(), (40, 120), cv2.FONT_HERSHEY_SIMPLEX, 3, (255, 255, 255), 8)
     cols.append(cv2.resize(img, (360, 640)))
 sheet = np.hstack(cols) if len(cols) <= 8 else np.vstack([np.hstack(cols[i:i + 8] + [np.zeros_like(cols[0])] * (8 - len(cols[i:i + 8]))) for i in range(0, len(cols), 8)])
-cv2.imwrite(os.path.join(out, "space-map.png"), sheet)
+cv2.imwrite(os.path.join(out, workspace.name("space-map.png")), sheet)
 report += ["", f"Beats with problems: {failed} of {len(beats)}." if failed else f"Everything fits ({len(beats)} beats)."]
-open(os.path.join(out, "space-map.md"), "w").write("\n".join(report) + "\n")
+open(os.path.join(out, workspace.name("space-map.md")), "w").write("\n".join(report) + "\n")
 print("\n".join(report[2:])); sys.exit(1 if failed else 0)

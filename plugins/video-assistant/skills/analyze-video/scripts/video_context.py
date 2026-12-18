@@ -22,10 +22,16 @@ def name(default):
     return value
 
 
-def check_choices(rows):
-    """Never mix two selection formats in a running project."""
-    if any({"elegida", "favorita", "cortes", "tomas", "opciones"}.intersection(row) for row in rows):
-        raise ValueError("Legacy choices: convert a copy to the plugin schema before editing")
+def check_choices(rows, kind=None):
+    """Check the format before reading or updating saved selections."""
+    required = {"takes": {"clip", "takes", "sentence"}, "sounds": {"clip", "options"},
+                "recording": {"sentence"}, "hooks": {"clip", "hooks"}}
+    if not isinstance(rows, list):
+        raise ValueError("Expected a list of choices")
+    schemas = [required[kind]] if kind else [{"clip", key} for key in ("takes", "options", "hooks")]
+    for i, row in enumerate(rows, 1):
+        if not isinstance(row, dict) or not any(keys <= row.keys() for keys in schemas):
+            raise ValueError(f"Unrecognized {kind or 'choice'} row {i}. Convert a copy to the plugin schema first.")
 
 
 def resource(key, default):
@@ -40,9 +46,16 @@ def fonts():
 
 def command(key):
     value = CONFIG.get("commands", {}).get(key, "")
-    if value.startswith(("./", "scripts/")):
-        return str(ROOT / value)
-    return value
+    if not value:
+        return ""
+    # Chrome is one executable. Other launchers may include arguments.
+    args = [value] if key == "chrome" else shlex.split(value)
+    if not args or any("\n" in arg for arg in args):
+        raise ValueError(f"Invalid command: {key}")
+    if "/" not in args[0]:
+        return value
+    args[0] = str(ROOT / args[0])
+    return args[0] if key == "chrome" else shlex.join(args)
 
 
 def matte_args(video, masks):
@@ -60,7 +73,12 @@ def matte_args(video, masks):
 def aliases():
     rules = []
     for role, token in CONFIG.get("tokens", {}).items():
-        if not all(re.fullmatch(r"--[a-zA-Z0-9_-]+", t) for t in (role, token)):
+        if role in ("--bg-rgb", "--accent-rgb") and isinstance(token, list):
+            if len(token) != 3 or any(type(n) is not int or not 0 <= n <= 255 for n in token):
+                raise ValueError(f"{role} needs three integers between 0 and 255")
+            rules.append(f"{role}:" + ",".join(map(str, token)) + ";")
+            continue
+        if not all(isinstance(t, str) and re.fullmatch(r"--[a-zA-Z0-9_-]+", t) for t in (role, token)):
             raise ValueError("Expected CSS custom property names")
         if role != token:
             rules.append(f"{role}:var({token});")
@@ -69,4 +87,9 @@ def aliases():
 
 if __name__ == "__main__":
     key = sys.argv[1]
-    print(name(sys.argv[2]) if key == "name" else fonts() if key == "fonts" else command(key))
+    if key == "hyperframes":
+        cli = os.getenv("HYPERFRAMES_CLI") or command(key)
+        for arg in shlex.split(cli):
+            print(arg)
+    else:
+        print(name(sys.argv[2]) if key == "name" else fonts() if key == "fonts" else command(key))

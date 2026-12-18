@@ -17,10 +17,8 @@ output says so; the other three run the same. What it measures:
 - Length: frames and audio of the master match cut.json (audio only, for voice.wav).
 """
 import json, os, subprocess, sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "analyze-video/scripts"))
-import video_context as workspace
+from edit_workspace import workspace
 
 if len(sys.argv) != 2 or sys.argv[1] in ("-h", "--help"):
     print(__doc__)

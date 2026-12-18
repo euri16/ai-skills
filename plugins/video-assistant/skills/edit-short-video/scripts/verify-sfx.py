@@ -17,10 +17,8 @@ id starts with "s-cut-" (convention of the recipes); in a composition without th
 less that starts or ends within 50 ms of a "cut" of cut.json. What does not reach its margin is reported with the word.
 """
 import argparse, html, json, os, re, subprocess, sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "analyze-video/scripts"))
-import video_context as workspace
+from edit_workspace import workspace
 
 SR, WIN = 48000, 480                                    # 10 ms windows
 
@@ -58,7 +56,7 @@ def stop(msg):
 for name in ("index.html", workspace.name("cut.json")):
     if not os.path.exists(os.path.join(args.project, name)):
         stop(f"{name} not found in {args.project}" + (": without a cut master there is no voice to check against "
-             "(a visual video without voice does not run this check)" if name == "cut.json" else ""))
+             "(a visual video without voice does not run this check)" if name == workspace.name("cut.json") else ""))
 page = open(os.path.join(args.project, "index.html")).read()
 cut = json.load(open(os.path.join(args.project, workspace.name("cut.json"))))
 master = cut.get("master", "clip.mp4")

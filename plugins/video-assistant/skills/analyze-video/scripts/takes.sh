@@ -39,8 +39,10 @@ def voice_stretches(f, d, a=0.0, b=None, min_silence=0.6):
     y = np.frombuffer(raw, np.int16).astype(np.float32) / 32768
     return [(a + x, min(a + z, d)) for x, z in speech_segments(y, min_silence=min_silence) if z - x > MIN_VOICE]
 
-# YouTube filler phrases Whisper invents in silences (Spanish and English audio); extend for other languages
-HALLUCINATIONS = re.compile(r"suscr[i\u00ed]bete|gracias por ver|subt[i\u00ed]tulos|amara\.org|subscribe to|thanks for watching|subtitles by", re.I)
+# Common filler phrases Whisper invents in silences.
+fillers = ["amara.org", "subscribe to", "thanks for watching", "subtitles by"]
+fillers.extend(workspace.CONFIG.get("fillerPhrases", []))
+HALLUCINATIONS = re.compile("|".join(re.escape(t) for t in fillers if t.strip()), re.I)
 VOCAB_TAIL = ", ".join(vocab.split(", ")[-3:]) if vocab else None
 # Whisper language codes written in the Latin alphabet. In them, a segment with letters of another script is invented
 # text; in every other language (Greek, Cyrillic, Arabic, Hindi, CJK...) the script says nothing and is not checked.

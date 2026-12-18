@@ -25,7 +25,7 @@ The skills ship together because they call each other: `schedule-social-piece` r
 
 ## Your workspace
 
-Keep your existing layout with one optional file, `video-assistant.json`, at the workspace root. Start with `{"names":{"piece.md":"ficha.md","edit":"edicion"},"paths":{"voice":"marca/voz.md"}}`. See [workspace overrides](CONVENTIONS.md#workspace-overrides) for the brand kit, editorial rules, record fields and commands.
+Keep your existing layout with one optional file, `video-assistant.json`, at the workspace root. Start with `{"names":{"piece.md":"record.md","edit":"post"},"paths":{"voice":"brand/voice.md"}}`. See [workspace overrides](CONVENTIONS.md#workspace-overrides) for the brand kit, editorial rules, record fields and commands.
 
 The skills work inside a **workspace**, the folder your agent works in, with your brand and your pieces. [`CONVENTIONS.md`](CONVENTIONS.md) describes its layout, and [`examples/crumb-theory/`](examples/crumb-theory) is a filled-in profile of a fictional brand to copy and rewrite. Both live at the root of this plugin; each skill finds them there, two folders above its own, and reads them on GitHub when it was installed without the plugin.
 

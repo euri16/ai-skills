@@ -88,7 +88,7 @@ def face_zone(f, t):
     return (max(0, (x - 0.1 * w) / X), max(0, (y - 0.05 * h) / Y), min(1, (x + 1.1 * w) / X), min(1, (y + 1.15 * h) / Y))
 sj = os.path.join(tdir, workspace.name("sentences.json"))
 sentences = json.load(open(sj))
-workspace.check_choices(sentences)
+workspace.check_choices(sentences, "takes")
 T = {(x["file"], x["take"]): x for x in json.load(open(os.path.join(tdir, "..", workspace.name("analysis"), workspace.name("takes.json"))))}
 BEFORE = (0.05, 0.02)                            # margin before the voice (maximum, minimum), s
 AFTER = {"closed": (0.04, 0.25), "open": (0.02, 0.12)}   # after the audible end: (air of the cut, window where a change is searched)

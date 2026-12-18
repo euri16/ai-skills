@@ -35,7 +35,7 @@ only_rows = set(sys.argv[sys.argv.index("--rows") + 1].split(",")) if "--rows" i
 chosen_only = "--chosen-only" in sys.argv
 sj = os.path.join(tdir, workspace.name("sentences.json"))
 sentences = json.load(open(sj))
-workspace.check_choices(sentences)
+workspace.check_choices(sentences, "takes")
 TAKES = {(x["file"], x["take"]): x for x in json.load(open(os.path.join(tdir, "..", workspace.name("analysis"), workspace.name("takes.json"))))}
 DEFAULT_LANGUAGE = os.environ.get("WHISPER_LANGUAGE") or "auto"
 

@@ -30,7 +30,7 @@ from labels import label, take_name
 rec, tdir = sys.argv[1:3]
 sj = os.path.join(tdir, workspace.name("sentences.json"))
 sentences = json.load(open(sj))
-workspace.check_choices(sentences)
+workspace.check_choices(sentences, "takes")
 T = {(x["file"], x["take"]): x for x in json.load(open(os.path.join(tdir, "..", workspace.name("analysis"), workspace.name("takes.json"))))}
 def take_file(row, k):
     """File of take k of a row: the row's own, or the one "take_file" gives for that take (the takes of one sentence can

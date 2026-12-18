@@ -71,11 +71,13 @@ def main():
     if os.path.isfile(state_path):
         try:
             with open(state_path, encoding="utf-8") as fh:
-                for row in json.load(fh):
+                rows = json.load(fh)
+                workspace.check_choices(rows, "hooks")
+                for row in rows:
                     if row.get("clip") == "hook" and row.get("chosen"):
                         previous = str(row["chosen"])
-        except (OSError, ValueError, AttributeError, TypeError):
-            pass
+        except (OSError, ValueError, AttributeError, TypeError) as exc:
+            sys.exit(f"Cannot safely update {state_path}: {exc}")
     chosen = previous if any(h["id"] == previous for h in hooks) else original
 
     state = [{"clip": "hook", "favorite": original, "chosen": chosen,

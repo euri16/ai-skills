@@ -59,10 +59,8 @@ cut.json, times in seconds of the master (30 fps):
   source {file, from, frames} and words [{w, t0, t1}].
 """
 import argparse, json, math, os, subprocess, sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "analyze-video/scripts"))
-import video_context as workspace
+from edit_workspace import workspace
 
 FPS, SR = 30, 48000
 MARGIN = 0.05                       # s kept away from another attempt of the same clip
@@ -179,6 +177,7 @@ def plan_master(args):
     analysis_dir = args.analysis_dir or os.path.join(piece, workspace.name("edit"), workspace.name("analysis"))
     rec_dir = os.path.join(piece, workspace.name("source"), workspace.name("recording"))
     rows = load(os.path.join(takes_dir, workspace.name("sentences.json")), workspace.name("sentences.json"))
+    workspace.check_choices(rows, "takes")
     attempts = load(os.path.join(analysis_dir, workspace.name("takes.json")), workspace.name("takes.json"))
     by_take = {(x["file"], x["take"]): x for x in attempts}
     clip_durations = {}

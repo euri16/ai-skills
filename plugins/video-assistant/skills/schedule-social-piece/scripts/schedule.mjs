@@ -39,15 +39,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { getPost, fmtLocal, displayTz, parseArgs, WORKSPACE } from '../../buffer-api/scripts/buffer.mjs';
+import { getPost, fmtLocal, displayTz, parseArgs, WORKSPACE, configFile, config } from '../../buffer-api/scripts/buffer.mjs';
 
 const ROOT = WORKSPACE;
 const SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const BUFFER_CLI = path.resolve(SCRIPTS, '../../buffer-api/scripts/buffer.mjs');
 // Optional: edit-short-video's compressed-audio test and the state it leaves in the piece.
 const AUDIO_TEST = path.resolve(SCRIPTS, '../../edit-short-video/scripts/compressed-audio-test.py');
-const configFile = path.join(ROOT, 'video-assistant.json');
-const config = fs.existsSync(configFile) ? JSON.parse(fs.readFileSync(configFile, 'utf8')) : {};
 function mapped(group, key) {
   const value = config[group]?.[key] ?? key;
   if (typeof value !== 'string' || !value.trim() || /[\r\n]/.test(value) ||
@@ -59,7 +57,8 @@ function mapped(group, key) {
 const fileName = key => mapped('names', key);
 const label = key => mapped('fields', key);
 const literal = str => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const statusIs = (value, key) => new RegExp(`^${literal(label(key))}(?:\\s|$)`, 'i').test(value);
+const fold = text => text.normalize('NFD').replace(/\p{M}/gu, '');
+const statusIs = (value, key) => new RegExp(`^${literal(fold(label(key)))}(?=$|[\\s.,;:()])`, 'i').test(fold(value));
 const AUDIO_STATE = path.join(fileName('edit'), fileName('compressed-audio.json'));
 const SOCIAL = path.join(ROOT, fileName('social'));
 const RECORD = fileName('piece.md');
@@ -128,18 +127,20 @@ function writeFields(file, key, fields) {
 // ---------- files ----------
 const ls = (d) => fs.existsSync(d) ? fs.readdirSync(d).filter(f => !f.startsWith('.')).map(f => path.join(d, f)) : [];
 function findVideo(dir, slug, key) {
-  const ex = ls(path.join(dir, fileName('export'))).filter(f => /\.(mp4|mov)$/i.test(f) && !/-buffer\.mp4$/i.test(f));
+  const ends = (file, suffix) => file.toLowerCase().endsWith(fileName(suffix).toLowerCase());
+  const ex = ls(path.join(dir, fileName('export'))).filter(f =>
+    /\.(mp4|mov)$/i.test(f) && !ends(f, '-buffer.mp4') && !ends(f, '-light.mp4'));
   const name = (f) => path.basename(f).toLowerCase();
   for (const s of CHANNELS[key].suffixes) { const hit = ex.find(f => new RegExp(`^${slug}-${s}\\.(mp4|mov)$`).test(name(f))); if (hit) return { file: hit }; }
   const plain = ex.find(f => new RegExp(`^${slug}\\.(mp4|mov)$`).test(name(f))); if (plain) return { file: plain };
-  const others = ex.filter(f => !/-archive\.mp4$/i.test(f));
+  const others = ex.filter(f => !ends(f, '-archive.mp4'));
   if (others.length === 1) return { file: others[0] };
-  const arch = ex.find(f => /-archive\.mp4$/i.test(f));
+  const arch = ex.find(f => ends(f, '-archive.mp4'));
   if (arch) return { file: arch, warning: `only the archive copy ${path.basename(arch)} exists (recompressed); better export ${slug}-${CHANNELS[key].suffixes[0]}.mp4` };
   return null;
 }
 function findCover(dir, key) {
-  for (const k of [key, 'instagram']) for (const ext of ['png', 'jpg', 'jpeg']) { const p = path.join(dir, `${fileName('cover-')}${k}.${ext}`); if (fs.existsSync(p)) return { file: p, warning: k !== key ? `no cover-${key}; using cover-${k}` : null }; }
+  for (const k of [key, 'instagram']) for (const ext of ['png', 'jpg', 'jpeg']) { const p = path.join(dir, `${fileName('cover-')}${k}.${ext}`); if (fs.existsSync(p)) return { file: p, warning: k !== key ? `no ${fileName('cover-')}${key}; using ${fileName('cover-')}${k}` : null }; }
   return null;
 }
 function probe(file) {
@@ -212,7 +213,7 @@ function compressedAudioCheck(dir, file) {
 
 // Video with the cover stuck on as the first COVER_FRAMES frames; Buffer takes frame 0 as the cover.
 function coverVideo(dir, slug, key, video, cover) {
-  const outFile = path.join(dir, fileName('export'), `${slug}-${key}-buffer.mp4`);
+  const outFile = path.join(dir, fileName('export'), `${slug}-${key}${fileName('-buffer.mp4')}`);
   const check = path.join(dir, fileName('edit'), fileName('tests'), `buffer-${key}-frame0.jpg`);
   const p = probe(video);
   if (!newer(outFile, video, cover)) {
@@ -281,7 +282,7 @@ function prepare(dir, flags) {
     if (key === 'youtube' && !ch.category && !(process.env.BUFFER_YOUTUBE_CATEGORY || '').trim()) problems.push('missing "- Category: <YouTube category id>" in the YouTube section (or set BUFFER_YOUTUBE_CATEGORY)');
     const v = findVideo(dir, f.slug, key); const warnings = [];
     const images = v ? null : carouselSlides(dir);
-    if (!v && !images) problems.push(`no video in export/ (expected ${f.slug}-${CHANNELS[key].suffixes[0]}.mp4) and no slides in slides/ (01.png…)`);
+    if (!v && !images) problems.push(`no video in ${fileName('export')}/ (expected ${f.slug}-${CHANNELS[key].suffixes[0]}.mp4) and no slides in ${fileName('slides')}/ (01.png…)`);
     else if (v?.warning) warnings.push(v.warning);
     if (v) { const a = compressedAudioCheck(dir, v.file); if (a.problem) problems.push(a.problem); if (a.warning) warnings.push(a.warning); }
     if (images && key !== 'instagram') problems.push('a carousel is only scheduled on Instagram');
@@ -392,7 +393,7 @@ try {
   else if (cmd === 'cover') {
     const dir = pieceDir(pos[1] || die('missing the piece', 2)); const f = readPiece(dir); const key = String(flags.channel === undefined || flags.channel === true ? 'instagram' : flags.channel).toLowerCase();
     if (!CHANNELS[key]) die(`unknown channel: ${key} (instagram, tiktok, youtube)`, 2);
-    const v = findVideo(dir, f.slug, key) || die('no video in export/', 2); const c = findCover(dir, key) || die(`no cover-${key}.png/jpg`, 2);
+    const v = findVideo(dir, f.slug, key) || die(`no video in ${fileName('export')}/`, 2); const c = findCover(dir, key) || die(`no ${fileName('cover-')}${key}.png/jpg`, 2);
     console.log(JSON.stringify({ ...coverVideo(dir, f.slug, key, v.file, c.file), warnings: [v.warning, c.warning].filter(Boolean) }, (k, val) => typeof val === 'string' && val.startsWith(ROOT) ? path.relative(ROOT, val) : val, 2));
   }
   else if (cmd === 'sync') await cmdSync(pos[1], flags);

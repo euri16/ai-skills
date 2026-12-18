@@ -37,10 +37,8 @@ With voice (<audio id="voice" src="voice.wav">), the voice sets the timing:
 """
 import json, math, os, re, sys
 from html.parser import HTMLParser
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "analyze-video/scripts"))
-import video_context as workspace
+from edit_workspace import workspace
 
 FPS = 30
 CPS = 22.0                         # default reading ceiling in characters per second (--cps)
