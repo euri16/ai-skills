@@ -1,0 +1,862 @@
+<!doctype html>
+<html lang="{{L.lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{L.record_heading}} · {{TITLE}}</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2315171C'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%234F8CFF'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/_brand/fonts/fonts.css">
+<style>
+{{BASE_STYLES}}
+
+/* Styles of this page: a teleprompter to record sentence by sentence */
+html, body { height: 100%; }
+
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background-color: var(--ds-bg);
+  background-image: var(--ds-bg-glow);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.rec-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: var(--ds-surface-3);
+  z-index: 60;
+}
+
+.rec-progress__fill {
+  height: 100%;
+  width: 0%;
+  background: var(--ds-accent);
+  transition: width 220ms var(--ds-ease-out);
+}
+
+.rec-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px 8px;
+  border-bottom: 1px solid var(--ds-border-subtle);
+  background: color-mix(in srgb, var(--ds-bg) 78%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  z-index: 30;
+}
+
+@media (min-width: 900px) {
+  .rec-top { padding: 14px 28px 10px; }
+}
+
+.rec-top__left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.rec-counter {
+  font-family: var(--ds-font-mono);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ds-text-strong);
+  padding: 4px 10px;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-surface-3);
+  border: 1px solid var(--ds-border);
+  white-space: nowrap;
+}
+
+.rec-counter b { color: var(--ds-accent); }
+
+.rec-title {
+  margin: 0;
+  font-family: var(--ds-font-body);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ds-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rec-top__right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.rec-wake {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-success-tint);
+  border: 1px solid var(--ds-success-border);
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  color: var(--ds-success);
+  white-space: nowrap;
+}
+
+.rec-wake.is-on { display: inline-flex; }
+.rec-wake__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ds-success); }
+
+@media (max-width: 639px) {
+  .rec-title, .rec-wake, .rec-hide-sm { display: none !important; }
+}
+
+/* Main recording stage: positioned slightly high so eyes stay near the camera lens */
+.rec-stage {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: clamp(20px, 4vh, 48px) 18px 20px;
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  touch-action: pan-y;
+}
+
+@media (min-width: 900px) {
+  .rec-stage { padding: clamp(28px, 6vh, 64px) 36px 24px; }
+}
+
+.rec-card {
+  width: 100%;
+  max-width: 920px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 16px;
+}
+
+.rec-card.is-mirrored { transform: scaleX(-1); }
+
+.rec-done-count {
+  font-family: var(--ds-font-mono);
+  font-size: 12px;
+  color: var(--ds-text-muted);
+  white-space: nowrap;
+}
+
+.rec-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.rec-int-alert {
+  display: none;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-warning-tint);
+  border: 1px solid var(--ds-warning-border);
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ds-warning);
+}
+
+.rec-int-alert.is-on { display: inline-flex; }
+
+.rec-done-tag { display: none; }
+.rec-done-tag.is-on { display: inline-flex; }
+
+.rec-phrase {
+  margin: 0;
+  font-family: var(--ds-font-body);
+  font-weight: 600;
+  font-size: calc(clamp(25px, 4.4vw, 48px) * var(--rec-scale, 1));
+  line-height: 1.24;
+  letter-spacing: -0.015em;
+  color: var(--ds-text-strong);
+  max-width: 24ch;
+  text-wrap: balance;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.rec-props-wrap {
+  width: 100%;
+  max-width: 62ch;
+  padding: 14px 18px;
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-card-bg);
+  border: 1px solid var(--ds-border);
+  box-shadow: var(--ds-rim);
+  text-align: left;
+}
+
+.rec-props-wrap .pv-props {
+  padding-top: 0;
+  border-top: 0;
+}
+
+body.hide-cues .rec-props-wrap { display: none; }
+
+/* Next phrase preview */
+.rec-next {
+  width: 100%;
+  max-width: 720px;
+  margin-top: auto;
+  padding: 13px 16px;
+  border-radius: var(--ds-radius-lg);
+  background: color-mix(in srgb, var(--ds-surface-1) 56%, transparent);
+  border: 1px solid var(--ds-border-subtle);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--ds-duration-fast) var(--ds-ease-out), background var(--ds-duration-fast) var(--ds-ease-out);
+}
+
+.rec-next:hover {
+  border-color: var(--ds-border-strong);
+  background: var(--ds-surface-2);
+}
+
+.rec-next__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ds-text-subtle);
+}
+
+.rec-next__head b { color: var(--ds-accent); }
+
+.rec-next__text {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--ds-text-muted);
+}
+
+/* Bottom controls bar (mobile thumb-friendly + desktop clicker/keyboard) */
+.rec-controls {
+  position: sticky;
+  bottom: 0;
+  border-top: 1px solid var(--ds-border);
+  background: color-mix(in srgb, var(--ds-surface-1) 94%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  z-index: 35;
+}
+
+.rec-controls__inner {
+  max-width: 1040px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.15fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.rec-nav-btn {
+  min-height: 48px;
+  font-size: 14px;
+  padding: 10px 10px;
+  border-radius: var(--ds-radius-md);
+  min-width: 0;
+}
+
+.rec-done-btn {
+  min-height: 48px;
+  padding: 10px 11px;
+  font-size: 13px;
+}
+
+@media (min-width: 640px) {
+  .rec-controls { padding: 12px 20px calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .rec-controls__inner { grid-template-columns: 1fr auto 1fr; gap: 10px; }
+  .rec-nav-btn { min-height: 52px; font-size: 16px; padding: 10px 18px; }
+  .rec-done-btn { min-height: 52px; font-size: 14px; padding: 10px 16px; }
+}
+
+.rec-done-btn.is-done {
+  background: var(--ds-success-tint);
+  border-color: var(--ds-success-border);
+  color: var(--ds-success);
+}
+
+.rec-shortcuts {
+  display: none;
+  max-width: 1040px;
+  margin: 8px auto 0;
+  justify-content: center;
+  gap: 16px;
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  color: var(--ds-text-subtle);
+}
+
+@media (min-width: 900px) {
+  .rec-controls { padding: 14px 28px; }
+  .rec-shortcuts { display: flex; }
+}
+
+.rec-kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--ds-sunken);
+  border: 1px solid var(--ds-border);
+  color: var(--ds-text);
+  margin-right: 4px;
+}
+
+/* Complete / summary screen after last clip */
+.rec-finish {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  padding: 28px 20px;
+  border-radius: var(--ds-radius-xl);
+  background: var(--ds-card-bg);
+  border: 1px solid var(--ds-border-strong);
+  max-width: 560px;
+  width: 100%;
+  margin-top: 24px;
+}
+
+.rec-finish.is-open { display: flex; }
+.rec-finish h2 { margin: 0; font-family: var(--ds-font-display); font-size: 28px; color: var(--ds-text-strong); }
+.rec-finish p { margin: 0; color: var(--ds-text-muted); }
+
+/* Slide-over drawer for clip list & recording reminders */
+.rec-drawer-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: var(--ds-scrim);
+  display: none;
+  justify-content: flex-end;
+}
+
+.rec-drawer-scrim.is-open { display: flex; }
+
+.rec-drawer {
+  width: min(92vw, 420px);
+  height: 100%;
+  background: var(--ds-surface-1);
+  border-left: 1px solid var(--ds-border-strong);
+  box-shadow: var(--ds-shadow-overlay);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.rec-drawer__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px;
+  border-bottom: 1px solid var(--ds-border);
+}
+
+.rec-drawer__head h2 { margin: 0; font-size: 17px; color: var(--ds-text-strong); }
+
+.rec-drawer__body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 12px 14px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rec-tip-box {
+  padding: 11px 13px;
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-sunken);
+  border: 1px solid var(--ds-border-subtle);
+  border-left: 3px solid var(--ds-accent);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ds-text-muted);
+  margin-bottom: 6px;
+}
+
+.rec-list-item {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--ds-radius-md);
+  border: 1px solid var(--ds-border-subtle);
+  background: var(--ds-surface-2);
+  cursor: pointer;
+  transition: border-color var(--ds-duration-fast) var(--ds-ease-out), background var(--ds-duration-fast) var(--ds-ease-out);
+}
+
+.rec-list-item:hover { border-color: var(--ds-border-strong); background: var(--ds-surface-3); }
+.rec-list-item.is-current { border-color: var(--ds-accent); background: var(--ds-accent-tint); }
+
+.rec-list-item__check {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  margin-top: 2px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ds-border-control);
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  color: transparent;
+}
+
+.rec-list-item.is-done .rec-list-item__check {
+  background: var(--ds-success);
+  border-color: var(--ds-success);
+  color: var(--ds-bg);
+  font-weight: 700;
+}
+
+.rec-list-item__body { min-width: 0; flex: 1 1 auto; }
+.rec-list-item__top { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+.rec-list-item__clip { font-family: var(--ds-font-mono); font-size: 12px; font-weight: 700; color: var(--ds-accent); }
+.rec-list-item__part { font-family: var(--ds-font-mono); font-size: 11px; color: var(--ds-text-subtle); }
+.rec-list-item__txt { margin: 0; font-size: 14px; line-height: 1.38; color: var(--ds-text-strong); }
+</style>
+</style>
+</head>
+<body>
+<div class="rec-progress" aria-hidden="true"><div class="rec-progress__fill" id="progress-fill"></div></div>
+
+<header class="rec-top">
+  <div class="rec-top__left">
+    <span class="rec-counter" id="counter"><b>01</b> / {{TOTAL_CLIPS}}</span>
+    <span class="rec-done-count" id="top-done"></span>
+    <p class="rec-title">{{TITLE}}</p>
+  </div>
+  <div class="rec-top__right">
+    <span class="pv-status pv-status--ok rec-wake" id="wake-pill">{{L.screen_on}}</span>
+    <div class="pv-seg" role="group" aria-label="{{L.text_size}}">
+      <button type="button" class="pv-seg__btn" id="font-dec" aria-label="{{L.smaller_text}}">A−</button>
+      <button type="button" class="pv-seg__btn" id="font-inc" aria-label="{{L.larger_text}}">A+</button>
+    </div>
+    <button type="button" class="pv-btn pv-btn--sm rec-hide-sm" id="btn-cues" aria-pressed="true" title="{{L.notes_title}}">{{L.notes}}</button>
+    <button type="button" class="pv-btn pv-btn--sm rec-hide-sm" id="btn-mirror" aria-pressed="false" title="{{L.mirror_title}}">{{L.mirror}}</button>
+    <button type="button" class="pv-btn pv-btn--sm rec-hide-sm" id="btn-fs" title="{{L.fullscreen_title}}">{{L.fullscreen}}</button>
+    <button type="button" class="pv-btn pv-btn--sm" id="btn-list">{{L.list}}</button>
+  </div>
+</header>
+
+<main class="rec-stage" id="stage">
+  <div class="rec-card" id="card">
+    <div class="rec-meta">
+      <span class="pv-eyebrow" id="clip-eyebrow"></span>
+      <span class="rec-int-alert" id="int-alert">{{L.open_continues}}</span>
+      <span class="pv-status pv-status--ok rec-done-tag" id="done-tag">{{L.recorded}}</span>
+    </div>
+    <p class="rec-phrase" id="phrase"></p>
+    <div class="rec-props-wrap" id="cue-box">
+      <dl class="pv-props" id="rec-props"></dl>
+    </div>
+  </div>
+
+  <div class="rec-finish" id="finish">
+    <span class="pv-badge pv-badge--fav">{{L.script_done}}</span>
+    <h2>{{L.last_clip_done}}</h2>
+    <p id="finish-summary"></p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+      <button type="button" class="pv-btn pv-btn--primary" id="finish-pending">{{L.first_pending}}</button>
+      <button type="button" class="pv-btn" id="finish-restart">{{L.back_to_first}}</button>
+    </div>
+  </div>
+
+  <button type="button" class="rec-next" id="next-preview" aria-label="{{L.next_aria}}">
+    <div class="rec-next__head"><span>{{L.next}}</span> <b id="next-code"></b> <span id="next-part"></span></div>
+    <p class="rec-next__text" id="next-text"></p>
+  </button>
+</main>
+
+<footer class="rec-controls">
+  <div class="rec-controls__inner">
+    <button type="button" class="pv-btn rec-nav-btn" id="btn-prev">{{L.prev_btn}}</button>
+    <button type="button" class="pv-btn rec-done-btn" id="btn-done" aria-pressed="false">{{L.recorded}}</button>
+    <button type="button" class="pv-btn pv-btn--primary rec-nav-btn" id="btn-next">{{L.next_btn}}</button>
+  </div>
+  <div class="rec-shortcuts" aria-hidden="true">
+    <span><kbd class="rec-kbd">←</kbd><kbd class="rec-kbd">→</kbd> {{L.or_clicker}}</span>
+    <span><kbd class="rec-kbd">{{L.space}}</kbd> {{L.next_key}}</span>
+    <span><kbd class="rec-kbd">G</kbd> {{L.mark_recorded}}</span>
+    <span><kbd class="rec-kbd">L</kbd> {{L.list_key}}</span>
+    <span><kbd class="rec-kbd">+</kbd><kbd class="rec-kbd">−</kbd> {{L.size_key}}</span>
+    <span><kbd class="rec-kbd">F</kbd> {{L.fullscreen_key}}</span>
+  </div>
+</footer>
+
+<div class="rec-drawer-scrim" id="drawer-scrim" role="dialog" aria-modal="true" aria-label="{{L.sentence_list}}">
+  <div class="rec-drawer">
+    <div class="rec-drawer__head">
+      <h2 id="drawer-title"></h2>
+      <button type="button" class="pv-btn pv-btn--sm" id="drawer-close">{{L.close}}</button>
+    </div>
+    <div class="rec-drawer__body" id="drawer-body"></div>
+  </div>
+</div>
+
+<script>
+const RECORD_DATA = {{DATA_JSON}};
+const L = {{LABELS_JSON}};
+
+(() => {
+  const t = (key, values = {}) => String(L[key] ?? key).replace(/\{(\w+)\}/g, (m, k) => (k in values ? values[k] : m));
+  const clips = RECORD_DATA.clips || [];
+  const storeKey = "record-script::" + (RECORD_DATA.slug || RECORD_DATA.title || "default");
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(storeKey) || "{}"); } catch (_) {}
+
+  let idx = Math.max(0, Math.min(clips.length - 1, Number(saved.idx) || 0));
+  const doneSet = new Set(Array.isArray(saved.done) ? saved.done : []);
+  let fontScale = Math.max(0.7, Math.min(1.8, Number(saved.fontScale) || 1));
+  let showCues = saved.showCues !== false;
+  let mirrored = !!saved.mirrored;
+  let onFinish = false;
+
+  const progressFill = document.getElementById("progress-fill");
+  const counterEl = document.getElementById("counter");
+  const topDoneEl = document.getElementById("top-done");
+  const cardEl = document.getElementById("card");
+  const finishEl = document.getElementById("finish");
+  const finishSummary = document.getElementById("finish-summary");
+  const clipEyebrow = document.getElementById("clip-eyebrow");
+  const intAlert = document.getElementById("int-alert");
+  const doneTag = document.getElementById("done-tag");
+  const phraseEl = document.getElementById("phrase");
+  const cueBox = document.getElementById("cue-box");
+  const recProps = document.getElementById("rec-props");
+  const nextPreview = document.getElementById("next-preview");
+  const nextCode = document.getElementById("next-code");
+  const nextPart = document.getElementById("next-part");
+  const nextText = document.getElementById("next-text");
+  const btnPrev = document.getElementById("btn-prev");
+  const btnNext = document.getElementById("btn-next");
+  const btnDone = document.getElementById("btn-done");
+  const btnCues = document.getElementById("btn-cues");
+  const btnMirror = document.getElementById("btn-mirror");
+  const btnFs = document.getElementById("btn-fs");
+  const drawerScrim = document.getElementById("drawer-scrim");
+  const drawerBody = document.getElementById("drawer-body");
+  document.getElementById("drawer-title").textContent = t("sentences_to_record", { count: clips.length });
+
+  function persist() {
+    try {
+      localStorage.setItem(storeKey, JSON.stringify({ idx, done: [...doneSet], fontScale, showCues, mirrored }));
+    } catch (_) {}
+  }
+
+  function applyPrefs() {
+    document.documentElement.style.setProperty("--rec-scale", String(fontScale));
+    document.body.classList.toggle("hide-cues", !showCues);
+    btnCues.setAttribute("aria-pressed", String(showCues));
+    btnCues.classList.toggle("pv-btn--active", showCues);
+    cardEl.classList.toggle("is-mirrored", mirrored);
+    btnMirror.setAttribute("aria-pressed", String(mirrored));
+    btnMirror.classList.toggle("pv-btn--active", mirrored);
+  }
+
+  function esc(str) {
+    return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  const pad = n => String(n).padStart(2, "0");
+
+  function render() {
+    if (!clips.length) {
+      phraseEl.textContent = t("no_sentences");
+      cueBox.style.display = "none";
+      nextPreview.style.display = "none";
+      return;
+    }
+
+    topDoneEl.textContent = t("recorded_count", { done: doneSet.size, total: clips.length });
+
+    if (onFinish) {
+      cardEl.style.display = "none";
+      nextPreview.style.display = "none";
+      finishEl.classList.add("is-open");
+      progressFill.style.width = "100%";
+      counterEl.innerHTML = `<b>${pad(clips.length)}</b> / ${pad(clips.length)}`;
+      const left = clips.length - doneSet.size;
+      finishSummary.textContent = left === 0
+        ? t("all_recorded", { total: clips.length })
+        : t("some_recorded", { done: doneSet.size, total: clips.length, left });
+      document.getElementById("finish-pending").style.display = left > 0 ? "" : "none";
+      btnPrev.disabled = false;
+      btnPrev.style.opacity = "";
+      btnNext.textContent = t("start_over");
+      return;
+    }
+
+    finishEl.classList.remove("is-open");
+    cardEl.style.display = "";
+
+    const c = clips[idx];
+    progressFill.style.width = `${((idx + 1) / clips.length) * 100}%`;
+    counterEl.innerHTML = `<b>${pad(idx + 1)}</b> / ${pad(clips.length)}`;
+
+    clipEyebrow.innerHTML = esc(t("clip_n", { clip: c.clip })) + (c.part ? ` <span class="pv-eyebrow__sub">· ${esc(c.part)}</span>` : "");
+    intAlert.classList.toggle("is-on", !!c.open);
+
+    const isDone = doneSet.has(c.clip);
+    doneTag.classList.toggle("is-on", isDone);
+    btnDone.classList.toggle("is-done", isDone);
+    btnDone.setAttribute("aria-pressed", String(isDone));
+    btnDone.textContent = isDone ? t("recorded_check") : t("recorded");
+
+    phraseEl.textContent = c.sentence;
+    const props = [[t("intonation"), c.open ? `<span class="pv-prop__strong">${esc(t("open_long"))}</span>` : esc(t("closes_long"))]];
+    if (c.hookChanged) props.push([t("hook"), `<span class="pv-prop__strong">${esc(c.hookChanged)}</span>`]);
+    if (c.how) props.push([t("how_to_say"), esc(c.how)]);
+    recProps.innerHTML = props.map(([k, v]) => `<div class="pv-prop"><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join("");
+    cueBox.style.display = "";
+
+    nextPreview.style.display = "";
+    if (idx + 1 < clips.length) {
+      const nx = clips[idx + 1];
+      nextCode.textContent = t("clip_n", { clip: nx.clip });
+      nextPart.textContent = nx.part ? `· ${nx.part}` : "";
+      nextText.textContent = nx.sentence;
+    } else {
+      nextCode.textContent = t("last_clip");
+      nextPart.textContent = "";
+      nextText.textContent = t("last_clip_tip");
+    }
+
+    btnPrev.disabled = idx === 0;
+    btnPrev.style.opacity = idx === 0 ? "0.45" : "";
+    btnNext.textContent = idx + 1 < clips.length ? t("next_btn") : t("finish_btn");
+    persist();
+  }
+
+  function renderDrawer() {
+    const tips = (RECORD_DATA.notes || []).map(n => `<div class="rec-tip-box">${esc(n)}</div>`).join("");
+    const items = clips.map((c, i) => {
+      const done = doneSet.has(c.clip);
+      const cur = !onFinish && i === idx;
+      return (
+        `<button type="button" class="rec-list-item${cur ? " is-current" : ""}${done ? " is-done" : ""}" data-goto="${i}">` +
+        `<span class="rec-list-item__check" aria-hidden="true">✓</span>` +
+        `<div class="rec-list-item__body">` +
+        `<div class="rec-list-item__top"><span class="rec-list-item__clip">${esc(t("clip_n", { clip: c.clip }))}</span>` +
+        `<span class="rec-list-item__part">${esc(c.part || "")}</span></div>` +
+        `<p class="rec-list-item__txt">${esc(c.sentence)}</p>` +
+        `</div></button>`
+      );
+    }).join("");
+    drawerBody.innerHTML = tips + items;
+  }
+
+  function goNext() {
+    if (onFinish) {
+      onFinish = false;
+      idx = 0;
+    } else if (idx + 1 < clips.length) {
+      idx++;
+    } else {
+      onFinish = true;
+    }
+    render();
+  }
+
+  function goPrev() {
+    if (onFinish) {
+      onFinish = false;
+      idx = Math.max(0, clips.length - 1);
+    } else if (idx > 0) {
+      idx--;
+    }
+    render();
+  }
+
+  function toggleDone() {
+    if (onFinish || !clips[idx]) return;
+    const id = clips[idx].clip;
+    if (doneSet.has(id)) doneSet.delete(id);
+    else doneSet.add(id);
+    render();
+  }
+
+  function openDrawer() {
+    renderDrawer();
+    drawerScrim.classList.add("is-open");
+    const cur = drawerBody.querySelector(".is-current");
+    if (cur) cur.scrollIntoView({ block: "center" });
+    document.getElementById("drawer-close").focus();
+  }
+
+  function closeDrawer() {
+    if (!drawerScrim.classList.contains("is-open")) return;
+    drawerScrim.classList.remove("is-open");
+    document.getElementById("btn-list").focus();
+  }
+
+  btnNext.addEventListener("click", goNext);
+  btnPrev.addEventListener("click", goPrev);
+  btnDone.addEventListener("click", toggleDone);
+  nextPreview.addEventListener("click", goNext);
+  document.getElementById("btn-list").addEventListener("click", openDrawer);
+  document.getElementById("drawer-close").addEventListener("click", closeDrawer);
+  drawerScrim.addEventListener("click", e => { if (e.target === drawerScrim) closeDrawer(); });
+  drawerBody.addEventListener("click", e => {
+    const item = e.target.closest("[data-goto]");
+    if (!item) return;
+    idx = Number(item.dataset.goto) || 0;
+    onFinish = false;
+    closeDrawer();
+    render();
+  });
+
+  document.getElementById("finish-restart").addEventListener("click", () => { onFinish = false; idx = 0; render(); });
+  document.getElementById("finish-pending").addEventListener("click", () => {
+    const p = clips.findIndex(c => !doneSet.has(c.clip));
+    onFinish = false;
+    idx = p >= 0 ? p : 0;
+    render();
+  });
+
+  const grow = () => { fontScale = Math.min(1.8, +(fontScale + 0.12).toFixed(2)); applyPrefs(); persist(); };
+  const shrink = () => { fontScale = Math.max(0.7, +(fontScale - 0.12).toFixed(2)); applyPrefs(); persist(); };
+  document.getElementById("font-inc").addEventListener("click", grow);
+  document.getElementById("font-dec").addEventListener("click", shrink);
+  btnCues.addEventListener("click", () => { showCues = !showCues; applyPrefs(); persist(); });
+  btnMirror.addEventListener("click", () => { mirrored = !mirrored; applyPrefs(); persist(); });
+
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  }
+  btnFs.addEventListener("click", toggleFullscreen);
+
+  // Keyboard and a Bluetooth or USB presentation clicker (PageDown, PageUp)
+  document.addEventListener("keydown", e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const key = e.key.toLowerCase();
+    if (drawerScrim.classList.contains("is-open")) {
+      if (e.key === "Escape" || key === "l") closeDrawer();
+      return;
+    }
+    if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(e.key)) {
+      if (document.activeElement && document.activeElement.tagName === "BUTTON" && (e.key === "Enter" || e.key === " ")) return;
+      e.preventDefault();
+      goNext();
+    } else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(e.key)) {
+      e.preventDefault();
+      goPrev();
+    } else if (e.key === "Home") {
+      e.preventDefault(); onFinish = false; idx = 0; render();
+    } else if (e.key === "End") {
+      e.preventDefault(); onFinish = false; idx = Math.max(0, clips.length - 1); render();
+    } else if (key === "g") {
+      toggleDone();
+    } else if (key === "l") {
+      openDrawer();
+    } else if (key === "n") {
+      showCues = !showCues; applyPrefs(); persist();
+    } else if (key === "m") {
+      mirrored = !mirrored; applyPrefs(); persist();
+    } else if (key === "f") {
+      toggleFullscreen();
+    } else if (e.key === "+" || e.key === "=") {
+      grow();
+    } else if (e.key === "-" || e.key === "_") {
+      shrink();
+    }
+  });
+
+  // Horizontal swipe on the stage
+  let touchX = null, touchY = null;
+  const stage = document.getElementById("stage");
+  stage.addEventListener("touchstart", e => {
+    if (e.touches.length !== 1) return;
+    touchX = e.touches[0].clientX;
+    touchY = e.touches[0].clientY;
+  }, { passive: true });
+  stage.addEventListener("touchend", e => {
+    if (touchX === null || !e.changedTouches.length) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    const dy = e.changedTouches[0].clientY - touchY;
+    touchX = touchY = null;
+    if (Math.abs(dx) > 54 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      if (dx < 0) goNext();
+      else goPrev();
+    }
+  }, { passive: true });
+
+  // Screen Wake Lock, so the phone or the laptop never dims while recording (only over HTTPS or on localhost)
+  const wakePill = document.getElementById("wake-pill");
+  let wakeLock = null;
+  async function requestWake() {
+    if (!("wakeLock" in navigator)) return;
+    try {
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakePill.classList.add("is-on");
+      wakeLock.addEventListener("release", () => wakePill.classList.remove("is-on"));
+    } catch (_) {}
+  }
+  requestWake();
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") requestWake();
+  });
+
+  applyPrefs();
+  render();
+
+  // A hook changed on review-script.html (same folder) and not yet written into script.md is the one recorded
+  const norm = s => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const hookText = h => [h.line, h.second].filter(Boolean).join(" ");
+  if (location.protocol.startsWith("http")) {
+    fetch("script-state.json", { cache: "no-store" })
+      .then(r => (r.ok ? r.json() : null))
+      .then(rows => {
+        const row = Array.isArray(rows) && rows.find(r => r && r.clip === "hook");
+        const hooks = (row && row.hooks) || {};
+        const chosen = row && hooks[row.chosen];
+        const favorite = row && hooks[row.favorite];
+        const clip = clips.find(c => /^hook/i.test(c.part || ""));
+        if (!chosen || !favorite || !clip || String(row.chosen) === String(row.favorite)) return;
+        if (!norm(clip.sentence).startsWith(norm(favorite.line))) return;
+        clip.sentence = hookText(chosen);
+        clip.how = chosen.delivery || "";
+        clip.hookChanged = t("hook_changed", { chosen: row.chosen, favorite: row.favorite });
+        render();
+      })
+      .catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>

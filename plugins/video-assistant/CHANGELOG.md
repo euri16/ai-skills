@@ -2,6 +2,20 @@
 
 All notable changes to the video-assistant plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-18
+
+### Added
+
+- `write-short-video-script`: `review-script.py` builds a page to compare every hook alternative of `hooks.md`, by round, next to the whole script and save the one chosen in `script-state.json`, and `record-script.py` builds a page to record the script clip by clip on a phone or a laptop, with the recorded clips, the list, the text size, a mirror, the notes and a presentation clicker. Both are served by `serve-choice-page.py` and take their texts from `labels.json` for other languages.
+- `analyze-video`: `preview-base.css` gains the eyebrow, status and property list styles the script pages use.
+- `check-setup`: reports `python3` and `analyze-video` as optional for `write-short-video-script`, which needs them for its pages.
+
+### Changed
+
+- The takes and sounds pages mark the selected card with an accent border and a bar on its left side, and show the save state as a dot and a word.
+- `recommend-video-hook`: each new round of alternatives goes above the earlier ones in `hooks.md` as `## Alternatives, round N: <request>`, each card heading starts with the hook's number (with a ★ for the round's recommended one), and `- Status: chosen <number>` follows the `- Hook:` line.
+- `write-short-video-script`: the Hook card and the Unified script beats of `script.md` use one `- Label: value` line per field, so the pages read them.
+
 ## [1.1.1] - 2026-12-18
 
 ### Fixed

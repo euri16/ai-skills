@@ -1,6 +1,6 @@
-/* Shared styles of the editing pages: the takes page (analyze-video), the sounds page (find-video-audio) and the
-   b-roll page (edit-short-video). The generators inline this file into each page, so a page also works opened as a
-   file.
+/* Shared styles of the editing pages: the takes page (analyze-video), the sounds page (find-video-audio), the
+   b-roll page (edit-short-video) and the script review and recording pages (write-short-video-script). The
+   generators inline this file into each page, so a page also works opened as a file.
 
    Every color comes from the base colors below, a neutral dark palette; the rest derive from them. To give the pages
    the brand's look, replace the base colors with those of the workspace's brand-guide/visual-identity.md.
@@ -364,27 +364,33 @@ button, input, select, textarea { font: inherit; color: inherit; }
   animation: pv-spin 0.7s linear infinite;
 }
 
-/* Save state of each section */
+/* Save state of each section: a dot and a word, like .pv-status */
 .sec-save {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: var(--ds-radius-pill);
+  gap: 7px;
   font-family: var(--ds-font-mono);
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
-  border: 1px solid transparent;
   transition: opacity var(--ds-duration) var(--ds-ease-out);
   white-space: nowrap;
 }
 
+.sec-save::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: 0 0 7px;
+  background: currentColor;
+}
+
 .sec-save:empty { display: none; }
-.sec-save[data-state="saving"] { background: var(--ds-warning-tint); color: var(--ds-warning); border-color: var(--ds-warning-border); }
-.sec-save[data-state="saved"]  { background: var(--ds-success-tint); color: var(--ds-success); border-color: var(--ds-success-border); }
-.sec-save[data-state="error"]  { background: var(--ds-danger-tint);  color: var(--ds-danger);  border-color: var(--ds-danger-border); }
+.sec-save[data-state="saving"] { color: var(--ds-warning); }
+.sec-save[data-state="saved"]  { color: var(--ds-success); }
+.sec-save[data-state="error"]  { color: var(--ds-danger); }
 
 /* Buttons */
 .pv-btn {
@@ -782,13 +788,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px;
+  padding: 14px 16px;
   border-radius: var(--ds-radius-lg);
   background: var(--ds-card-bg);
-  border: 2px solid var(--ds-border);
+  border: 1px solid var(--ds-border);
   box-shadow: var(--ds-rim);
   transition: border-color var(--ds-duration) var(--ds-ease-out),
-              background var(--ds-duration) var(--ds-ease-out);
+              background var(--ds-duration) var(--ds-ease-out),
+              box-shadow var(--ds-duration) var(--ds-ease-out);
 }
 
 .pv-card:hover {
@@ -798,8 +805,108 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 .pv-card.is-selected,
 .pv-card:has(input[type="radio"]:checked) {
-  border-color: var(--ds-accent);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--ds-accent) 10%, transparent) 0%, var(--ds-surface-3) 100%);
+  border-color: var(--ds-accent-border);
+  background: var(--ds-surface-2);
+  box-shadow: inset 3px 0 0 var(--ds-accent), var(--ds-rim);
+}
+
+/* Eyebrow of a card: its number or kind in small capitals, in place of a row of chips */
+.pv-eyebrow {
+  font-family: var(--ds-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ds-accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pv-eyebrow__sub {
+  color: var(--ds-text-muted);
+  font-weight: 500;
+}
+
+/* Live status: a dot and an uppercase word */
+.pv-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ds-text-muted);
+  white-space: nowrap;
+}
+
+.pv-status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ds-text-subtle);
+  flex: 0 0 7px;
+}
+
+.pv-status--ok { color: var(--ds-success); }
+.pv-status--ok::before { background: var(--ds-success); }
+.pv-status--saving { color: var(--ds-warning); }
+.pv-status--saving::before { background: var(--ds-warning); }
+.pv-status--error { color: var(--ds-danger); }
+.pv-status--error::before { background: var(--ds-danger); }
+
+/* Label: value properties inside a card, without a nested card */
+.pv-props {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--ds-border-subtle);
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.pv-prop {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
+  gap: 4px 12px;
+  align-items: baseline;
+}
+
+.pv-prop dt {
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ds-text-subtle);
+}
+
+.pv-prop dd {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.44;
+  color: var(--ds-text);
+  overflow-wrap: anywhere;
+}
+
+.pv-prop dd strong,
+.pv-prop__strong {
+  color: var(--ds-text-strong);
+  font-weight: 600;
+}
+
+.pv-prop__mono {
+  font-family: var(--ds-font-mono);
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  color: var(--ds-text-strong);
+}
+
+@media (max-width: 420px) {
+  .pv-prop { grid-template-columns: 92px minmax(0, 1fr); gap: 3px 10px; }
 }
 
 /* Radio with the accent */

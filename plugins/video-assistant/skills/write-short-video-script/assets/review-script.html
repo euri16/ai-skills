@@ -1,0 +1,887 @@
+<!doctype html>
+<html lang="{{L.lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{L.review_heading}} · {{TITLE}}</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2315171C'/%3E%3Cpolygon points='12,9 24,16 12,23' fill='%234F8CFF'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/_brand/fonts/fonts.css">
+<style>
+{{BASE_STYLES}}
+
+/* Styles of this page: the script and its hook */
+.rev-hero {
+  position: relative;
+  margin: 0 0 24px;
+  padding: 20px 18px;
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-card-bg);
+  border: 1px solid var(--ds-accent-border);
+  box-shadow: inset 3px 0 0 var(--ds-accent), var(--ds-rim);
+  scroll-margin-top: 88px;
+}
+
+@media (min-width: 768px) {
+  .rev-hero { padding: 24px 26px; }
+}
+
+.rev-hero__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+
+.rev-hero__badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.rev-hero__line {
+  margin: 0 0 6px;
+  font-family: var(--ds-font-display);
+  font-size: clamp(20px, 2.4vw, 28px);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  color: var(--ds-text-strong);
+}
+
+.rev-hero__sub {
+  margin: 0 0 16px;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--ds-text);
+}
+
+.rev-hero__props {
+  margin-top: 14px;
+}
+
+@media (min-width: 820px) {
+  .rev-hero__props {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 28px;
+  }
+}
+
+.rev-hero__changed {
+  display: none;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ds-border-subtle);
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  font-size: 13px;
+  color: var(--ds-text-muted);
+}
+
+.rev-hero__changed.is-visible { display: flex; }
+
+/* Hooks toolbar & grid */
+.hooks-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 12px;
+  margin-bottom: 14px;
+}
+
+.round-note {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-sunken);
+  border: 1px solid var(--ds-border-subtle);
+  font-size: 14px;
+  line-height: 1.48;
+  color: var(--ds-text-muted);
+}
+
+.round-note strong { color: var(--ds-text-strong); }
+
+.hooks-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 820px) {
+  .hooks-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+.hook-card {
+  gap: 10px;
+  padding: 16px;
+  cursor: pointer;
+}
+
+.hook-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hook-card__left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.hook-card__score {
+  font-family: var(--ds-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ds-text-muted);
+  white-space: nowrap;
+}
+
+.hook-card__line {
+  margin: 2px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.38;
+  color: var(--ds-text-strong);
+}
+
+.hook-card__sub {
+  margin: -4px 0 0;
+  font-size: 14px;
+  line-height: 1.44;
+  color: var(--ds-text);
+}
+
+.hook-card__props {
+  margin-top: 4px;
+}
+
+.hook-card__why {
+  margin: 2px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--ds-border-subtle);
+  font-size: 13px;
+  line-height: 1.44;
+  color: var(--ds-text-muted);
+}
+
+.hook-card.is-hidden { display: none; }
+
+/* Script reader tabs & beats */
+.script-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.script-pane { display: none; }
+.script-pane.is-active { display: block; }
+
+.beat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.beat-item {
+  padding: 16px 18px;
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-card-bg);
+  border: 1px solid var(--ds-border);
+  box-shadow: var(--ds-rim);
+  scroll-margin-top: 88px;
+}
+
+.beat-item--hook {
+  border-color: var(--ds-accent-border);
+  box-shadow: inset 3px 0 0 var(--ds-accent), var(--ds-rim);
+}
+
+.beat-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.beat-item__say {
+  margin: 0 0 12px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ds-text-strong);
+}
+
+.spoken-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 68ch;
+  font-size: 17px;
+  line-height: 1.62;
+  color: var(--ds-text-strong);
+}
+
+.spoken-p {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-sunken);
+  border: 1px solid var(--ds-border-subtle);
+}
+
+.spoken-p--hook { border-color: var(--ds-accent-border); }
+
+.spoken-tag {
+  display: inline-block;
+  margin-right: 8px;
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ds-accent);
+}
+
+.clips-table-wrap {
+  overflow-x: auto;
+  border-radius: var(--ds-radius-md);
+  border: 1px solid var(--ds-border);
+}
+
+.clips-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.clips-table th {
+  text-align: left;
+  padding: 10px 12px;
+  background: var(--ds-sunken);
+  border-bottom: 1px solid var(--ds-border);
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--ds-text-subtle);
+}
+
+.clips-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--ds-border-subtle);
+  vertical-align: top;
+  line-height: 1.45;
+}
+
+.clips-table tr:last-child td { border-bottom: 0; }
+.clips-table td:first-child { font-family: var(--ds-font-mono); color: var(--ds-accent); font-weight: 600; white-space: nowrap; }
+.clips-table td:nth-child(2) { white-space: nowrap; color: var(--ds-text-muted); }
+.clips-table td:nth-child(3) { color: var(--ds-text-strong); }
+.clips-table td:nth-child(4) { color: var(--ds-text-muted); font-size: 13px; }
+
+/* Phone: each clip as a stacked row, so the sentence and how to say it get the full width */
+@media (max-width: 639px) {
+  .clips-table thead { display: none; }
+  .clips-table, .clips-table tbody, .clips-table tr, .clips-table td { display: block; }
+  .clips-table tr { padding: 12px 14px; border-bottom: 1px solid var(--ds-border-subtle); }
+  .clips-table tr:last-child { border-bottom: 0; }
+  .clips-table td { padding: 0; border-bottom: 0; }
+  .clips-table td:first-child, .clips-table td:nth-child(2) { display: inline; font-family: var(--ds-font-mono); font-size: 12px; }
+  .clips-table td:nth-child(2)::before { content: " · "; }
+  .clips-table td:nth-child(3) { margin-top: 6px; font-size: 15px; }
+  .clips-table td:nth-child(4) { margin-top: 6px; }
+}
+
+.concept-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.concept-list li {
+  padding: 10px 14px;
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-sunken);
+  border: 1px solid var(--ds-border-subtle);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ds-text);
+}
+
+.pv-rail__sep {
+  height: 1px;
+  background: var(--ds-border-subtle);
+  margin: 6px 4px;
+}
+</style>
+</style>
+</head>
+<body>
+<header class="pv-topbar">
+  <div class="pv-topbar__inner">
+    <div class="pv-brand">
+      <div class="pv-kicker">
+        <span class="pv-kicker__tag">{{L.review_heading}}</span>
+        <span>{{SUMMARY}}</span>
+      </div>
+      <h1 class="pv-title">{{TITLE}}</h1>
+    </div>
+    <div class="pv-topbar__right">
+      {{RECORD_LINK}}
+      <div class="save-pill" id="save-top" data-state="idle" role="status" aria-live="polite">
+        <span class="save-pill__icon" aria-hidden="true"><span class="save-pill__dot"></span></span>
+        <span class="save-pill__text">{{L.connecting}}</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="pv-error-banner" id="error-banner" role="alert">
+  <div class="pv-error-banner__box">
+    <span id="error-banner-msg">{{L.error_banner}}</span>
+    <button type="button" class="pv-btn pv-btn--sm" id="banner-retry">{{L.retry_saving}}</button>
+  </div>
+</div>
+
+<div class="pv-layout">
+  <aside class="pv-rail" aria-label="{{L.script_index}}">
+    <div class="pv-rail__head">{{L.review}}</div>
+    <a class="pv-jump__item is-active" href="#chosen-hook" data-jump="chosen-hook">
+      <span class="pv-jump__code" id="rail-hook-id">#—</span>
+      <span class="pv-jump__label">{{L.chosen_hook}}</span>
+    </a>
+    <a class="pv-jump__item" href="#alternatives" data-jump="alternatives">
+      <span class="pv-jump__code" id="rail-alt-count">0</span>
+      <span class="pv-jump__label">{{L.hook_alternatives}}</span>
+    </a>
+    <div class="pv-rail__sep"></div>
+    <div class="pv-rail__head">{{L.script}}</div>
+    <div id="rail-beats"></div>
+  </aside>
+
+  <main>
+    <nav class="pv-jump-strip" aria-label="{{L.jump}}">
+      <a class="pv-jump__item is-active" href="#chosen-hook"><span class="pv-jump__code">{{L.hook}}</span><span>{{L.chosen}}</span></a>
+      <a class="pv-jump__item" href="#alternatives"><span class="pv-jump__code" id="strip-alt-count">0</span><span>{{L.alternatives}}</span></a>
+      <a class="pv-jump__item" href="#full-script"><span class="pv-jump__code">{{L.script}}</span><span>{{L.full}}</span></a>
+    </nav>
+
+    <!-- The hook being looked at -->
+    <section class="rev-hero" id="chosen-hook" data-clip="hook">
+      <div class="rev-hero__top">
+        <div class="rev-hero__badges" id="hero-badges"></div>
+        <span class="sec-save" id="hook-sec-save" aria-live="polite"></span>
+      </div>
+      <h2 class="rev-hero__line" id="hero-line"></h2>
+      <p class="rev-hero__sub" id="hero-sub"></p>
+      <dl class="pv-props rev-hero__props" id="hero-props"></dl>
+      <div class="rev-hero__changed" id="hero-changed">
+        <span id="hero-changed-msg"></span>
+        <button type="button" class="pv-btn pv-btn--sm" id="hero-restore">{{L.back_to_original}}</button>
+      </div>
+    </section>
+
+    <!-- Every alternative of hooks.md -->
+    <section class="pv-section" id="alternatives">
+      <div class="pv-section__head">
+        <div class="pv-section__title-wrap">
+          <div class="pv-eyebrow">{{L.hooks_considered}} <span class="pv-eyebrow__sub" id="hooks-count-chip"></span></div>
+          <h2 class="pv-section__h2">{{L.compare_title}}</h2>
+        </div>
+        <div class="pv-seg" id="sort-seg" role="group" aria-label="{{L.sort_hooks}}">
+          <button type="button" class="pv-seg__btn is-active" data-sort="order" aria-pressed="true">{{L.original_order}}</button>
+          <button type="button" class="pv-seg__btn" data-sort="score" aria-pressed="false">{{L.best_score}}</button>
+        </div>
+      </div>
+
+      <div class="hooks-toolbar">
+        <div class="pv-seg" id="round-tabs" role="group" aria-label="{{L.filter_round}}"></div>
+      </div>
+
+      <div class="round-note" id="round-note" style="display:none"></div>
+      <div class="hooks-grid" id="hooks-grid"></div>
+    </section>
+
+    <!-- The whole script with the hook being looked at -->
+    <section class="pv-section" id="full-script">
+      <div class="pv-section__head">
+        <div class="pv-section__title-wrap">
+          <div class="pv-eyebrow">{{L.full_script}} <span class="pv-eyebrow__sub" id="words-chip"></span></div>
+          <h2 class="pv-section__h2">{{L.full_script_title}}</h2>
+        </div>
+        <div class="pv-seg" id="script-tabs" role="group" aria-label="{{L.script_view}}">
+          <button type="button" class="pv-seg__btn is-active" data-pane="unified" aria-pressed="true">{{L.unified}}</button>
+          <button type="button" class="pv-seg__btn" data-pane="spoken" aria-pressed="false">{{L.voice_only}}</button>
+          <button type="button" class="pv-seg__btn" data-pane="recording" aria-pressed="false">{{L.for_recording}}</button>
+          <button type="button" class="pv-seg__btn" data-pane="concept" aria-pressed="false">{{L.concept}}</button>
+        </div>
+      </div>
+
+      <div class="script-pane is-active" id="pane-unified"></div>
+      <div class="script-pane" id="pane-spoken"></div>
+      <div class="script-pane" id="pane-recording"></div>
+      <div class="script-pane" id="pane-concept"></div>
+    </section>
+  </main>
+</div>
+
+<div class="pv-dock" id="dock">
+  <div class="pv-dock__inner">
+    <div class="pv-dock__bar">
+      <div class="pv-dock__status">
+        <div class="save-pill" id="save-dock" data-state="idle" aria-hidden="true">
+          <span class="save-pill__icon"><span class="save-pill__dot"></span></span>
+          <span class="save-pill__text">{{L.connecting}}</span>
+        </div>
+        <span class="pv-chip" id="dock-hook-chip"></span>
+      </div>
+      <div class="pv-dock__actions">
+        <button type="button" class="pv-btn pv-btn--ghost pv-btn--sm pv-dock__toggle" id="dock-toggle" aria-expanded="false">{{L.summary}}</button>
+        <button type="button" class="pv-btn pv-btn--primary" id="cp">{{L.copy_choice}}</button>
+      </div>
+    </div>
+    <div class="pv-dock__summary">
+      <label class="sr-only" for="res">{{L.summary_label}}</label>
+      <textarea id="res" class="pv-dock__textarea" readonly></textarea>
+    </div>
+  </div>
+</div>
+
+<script>
+const SCRIPT_DATA = {{DATA_JSON}};
+const L = {{LABELS_JSON}};
+
+(() => {
+  const t = (key, values = {}) => String(L[key] ?? key).replace(/\{(\w+)\}/g, (m, k) => (k in values ? values[k] : m));
+  const live = location.protocol.startsWith("http");
+  const saveTop = document.getElementById("save-top");
+  const saveDock = document.getElementById("save-dock");
+  const secSave = document.getElementById("hook-sec-save");
+  const errorBanner = document.getElementById("error-banner");
+  const errorBannerMsg = document.getElementById("error-banner-msg");
+  const bannerRetry = document.getElementById("banner-retry");
+  const dock = document.getElementById("dock");
+  const dockToggle = document.getElementById("dock-toggle");
+  const dockHookChip = document.getElementById("dock-hook-chip");
+  const res = document.getElementById("res");
+  const cpBtn = document.getElementById("cp");
+
+  const ICONS = {
+    idle: '<span class="save-pill__dot"></span>',
+    offline: '<span class="save-pill__dot"></span>',
+    saving: '<span class="pv-spinner"></span>',
+    saved: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+    error: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'
+  };
+
+  const hooks = SCRIPT_DATA.hooks || [];
+  const rounds = SCRIPT_DATA.rounds || [];
+  const hookById = new Map(hooks.map(h => [String(h.id), h]));
+  const originalId = String(SCRIPT_DATA.original_id || (hooks[0] ? hooks[0].id : ""));
+  let selectedId = String(SCRIPT_DATA.chosen_id || originalId);
+  const roundOf = id => (hookById.get(String(id)) || {}).round_id;
+  let activeRound = roundOf(selectedId) || (rounds.length > 0 ? rounds[0].id : "all");
+  let sortMode = "order";
+
+  let inFlight = false;
+  let pendingId = null;
+  let lastFailedId = null;
+
+  function esc(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function renderPill(el, state, text, withRetry) {
+    el.dataset.state = state;
+    el.innerHTML = "";
+    const ic = document.createElement("span");
+    ic.className = "save-pill__icon";
+    ic.setAttribute("aria-hidden", "true");
+    ic.innerHTML = ICONS[state] || ICONS.idle;
+    const tx = document.createElement("span");
+    tx.className = "save-pill__text";
+    tx.textContent = text;
+    el.append(ic, tx);
+    if (withRetry) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "save-pill__retry";
+      btn.textContent = t("retry");
+      btn.addEventListener("click", retrySave);
+      el.append(btn);
+    }
+  }
+
+  function setStatus(state, text, secText, withRetry = false) {
+    renderPill(saveTop, state, text, withRetry);
+    renderPill(saveDock, state, text, false);
+    secSave.dataset.state = state === "idle" || state === "offline" ? "" : state;
+    secSave.textContent = secText || "";
+    if (state === "error") {
+      errorBannerMsg.textContent = text;
+      errorBanner.classList.add("is-visible");
+    } else {
+      errorBanner.classList.remove("is-visible");
+    }
+  }
+
+  // One request at a time: a pick made while one is in flight waits and goes after it, so the last pick is the one
+  // on disk, and "Saved" only shows the server's confirmation of that same hook
+  async function saveHook(id) {
+    if (!live) return;
+    id = String(id);
+    lastFailedId = null;
+    setStatus("saving", t("saving_hook", { id }), t("saving"));
+    if (inFlight) { pendingId = id; return; }
+    inFlight = true;
+    let reason = null, network = false;
+    try {
+      const r = await fetch("choose", {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clip: "hook", choice: id })
+      });
+      let data = null;
+      try { data = await r.json(); } catch (_) {}
+      if (!(r.ok && data && data.ok === true && String(data.choice) === id)) reason = (data && data.error) || `HTTP ${r.status}`;
+    } catch (_) {
+      reason = t("no_server");
+      network = true;
+    }
+    inFlight = false;
+    if (pendingId !== null) {
+      const next = pendingId;
+      pendingId = null;
+      return saveHook(next);
+    }
+    if (reason === null) {
+      setStatus("saved", t("saved_hook", { id }), t("saved_short", { id }));
+    } else {
+      lastFailedId = id;
+      setStatus("error", t("save_failed", { id, reason }), network ? t("network_error") : t("not_saved"), true);
+    }
+  }
+
+  function retrySave() {
+    if (lastFailedId) saveHook(lastFailedId);
+  }
+  bannerRetry.addEventListener("click", retrySave);
+
+  function fullHookLine(h) {
+    if (!h) return "";
+    return h.second ? `${h.line} ${h.second}` : h.line;
+  }
+
+  function prop(k, v) {
+    return `<div class="pv-prop"><dt>${esc(k)}</dt><dd>${v}</dd></div>`;
+  }
+
+  function renderHero() {
+    const h = hookById.get(selectedId) || SCRIPT_DATA.current_hook;
+    if (!h) return;
+    // Top of the card: the number and at most one badge (Recommended); the save state sits on the right
+    const top = [`<span class="pv-eyebrow">${esc(t("hook_n", { id: h.id }))}</span>`];
+    if (h.recommended) top.push(`<span class="pv-badge pv-badge--fav">${esc(t("recommended"))}</span>`);
+    document.getElementById("hero-badges").innerHTML = top.join("");
+    document.getElementById("hero-line").textContent = `“${h.line}”`;
+
+    const subEl = document.getElementById("hero-sub");
+    subEl.textContent = h.second || "";
+    subEl.style.display = h.second ? "" : "none";
+
+    const props = [];
+    if (h.score) props.push([t("score"), `<span class="pv-prop__mono">${esc(h.score)}/16</span>`]);
+    if (h.lever) props.push([t("lever"), `<span class="pv-prop__strong">${esc(h.lever)}</span>`]);
+    if (h.template) props.push([t("template"), esc(h.template)]);
+    if (h.on_screen_text) props.push([t("on_screen_text"), `<span class="pv-prop__mono">${esc(h.on_screen_text)}</span>`]);
+    if (h.frame0) props.push([t("frame0"), esc(h.frame0)]);
+    const extra = h.why || h.delivery || h.round_title;
+    if (extra) props.push([h.why ? t("why") : (h.delivery ? t("delivery") : t("round")), esc(extra)]);
+    document.getElementById("hero-props").innerHTML = props.map(([k, v]) => prop(k, v)).join("");
+
+    const changedBox = document.getElementById("hero-changed");
+    const isChanged = originalId && selectedId !== originalId;
+    changedBox.classList.toggle("is-visible", !!isChanged);
+    if (isChanged) {
+      document.getElementById("hero-changed-msg").textContent = t("preview_with", { id: selectedId, original: originalId });
+    }
+
+    document.getElementById("rail-hook-id").textContent = `#${h.id}`;
+    dockHookChip.textContent = t("hook_n", { id: h.id });
+    res.value = t("summary_text", { id: h.id, line: fullHookLine(h) }) +
+      (h.on_screen_text ? ` · ${t("on_screen_text")}: ${h.on_screen_text}` : "");
+  }
+
+  function renderHooksList() {
+    const grid = document.getElementById("hooks-grid");
+    const noteEl = document.getElementById("round-note");
+    const roundTabs = document.getElementById("round-tabs");
+
+    document.getElementById("rail-alt-count").textContent = String(hooks.length);
+    document.getElementById("strip-alt-count").textContent = String(hooks.length);
+    document.getElementById("hooks-count-chip").textContent =
+      t(hooks.length === 1 ? "alternatives_one" : "alternatives_many", { count: hooks.length });
+
+    if (rounds.length > 1) {
+      roundTabs.innerHTML = rounds.map(r =>
+        `<button type="button" class="pv-seg__btn${r.id === activeRound ? " is-active" : ""}" data-round="${esc(r.id)}" aria-pressed="${r.id === activeRound}">` +
+        `<span class="pv-seg__dot"></span>${esc(r.label)} (${r.count})</button>`
+      ).join("") +
+        `<button type="button" class="pv-seg__btn${activeRound === "all" ? " is-active" : ""}" data-round="all" aria-pressed="${activeRound === "all"}">` +
+        `<span class="pv-seg__dot"></span>${esc(t("all", { count: hooks.length }))}</button>`;
+      roundTabs.style.display = "";
+    } else {
+      roundTabs.style.display = "none";
+      activeRound = "all";
+    }
+
+    const round = rounds.find(r => r.id === activeRound);
+    if (round && (round.note || round.recommendation)) {
+      noteEl.innerHTML =
+        (round.note ? `<div><strong>${esc(t("context"))}</strong> ${esc(round.note)}</div>` : "") +
+        (round.recommendation ? `<div style="margin-top:6px"><strong>${esc(t("recommendation"))}</strong> ${esc(round.recommendation)}</div>` : "");
+      noteEl.style.display = "";
+    } else {
+      noteEl.style.display = "none";
+    }
+
+    const list = activeRound === "all" ? [...hooks] : hooks.filter(h => h.round_id === activeRound);
+    if (sortMode === "score") {
+      list.sort((a, b) => (b.score_num || 0) - (a.score_num || 0) || (b.recommended ? 1 : 0) - (a.recommended ? 1 : 0));
+    }
+
+    if (!list.length) {
+      grid.innerHTML = `<p style="color:var(--ds-text-muted);margin:0">${esc(t("no_alternatives"))}</p>`;
+      return;
+    }
+
+    grid.innerHTML = list.map(h => {
+      const checked = String(h.id) === selectedId;
+      const props = [];
+      if (h.lever) props.push([t("lever"), `<span class="pv-prop__strong">${esc(h.lever)}</span>`]);
+      if (h.template) props.push([t("template"), esc(h.template)]);
+      if (h.frame0) props.push([t("frame0"), esc(h.frame0)]);
+      if (h.on_screen_text) props.push([t("on_screen_text"), `<span class="pv-prop__mono">${esc(h.on_screen_text)}</span>`]);
+      return (
+        `<article class="pv-card hook-card${checked ? " is-selected" : ""}" data-hook-id="${esc(h.id)}">` +
+        `<div class="hook-card__head">` +
+        `<div class="hook-card__left">` +
+        `<label class="pv-radio-label"><input type="radio" name="hook-choice" value="${esc(h.id)}"${checked ? " checked" : ""}>` +
+        `<span class="pv-eyebrow">#${esc(h.id)}</span></label>` +
+        (h.recommended ? `<span class="pv-badge pv-badge--fav">${esc(t("recommended"))}</span>` : "") +
+        `</div>` +
+        (h.score ? `<span class="hook-card__score">${esc(h.score)}/16</span>` : "") +
+        `</div>` +
+        `<p class="hook-card__line">“${esc(h.line)}”</p>` +
+        (h.second ? `<p class="hook-card__sub">${esc(h.second)}</p>` : "") +
+        (props.length ? `<dl class="pv-props hook-card__props">${props.map(([k, v]) => prop(k, v)).join("")}</dl>` : "") +
+        (h.why ? `<p class="hook-card__why">${esc(h.why)}</p>` : "") +
+        `</article>`
+      );
+    }).join("");
+  }
+
+  function renderScript() {
+    const h = hookById.get(selectedId) || SCRIPT_DATA.current_hook;
+    const isChanged = originalId && selectedId !== originalId;
+    const hookText = h ? fullHookLine(h) : "";
+    const isHook = s => /^hook/i.test(s || "");
+
+    document.getElementById("words-chip").textContent = "· " + (SCRIPT_DATA.words || t("clips_count", { count: (SCRIPT_DATA.clips || []).length }));
+
+    // Unified
+    const beats = SCRIPT_DATA.beats || [];
+    document.getElementById("rail-beats").innerHTML = beats.map((b, idx) =>
+      `<a class="pv-jump__item" href="#beat-${idx}"><span class="pv-jump__code">${esc(b.name)}</span>` +
+      `<span class="pv-jump__label">${esc(b.time || t("beat"))}</span></a>`
+    ).join("");
+
+    document.getElementById("pane-unified").innerHTML =
+      (SCRIPT_DATA.unified_intro ? `<p class="round-note">${esc(SCRIPT_DATA.unified_intro)}</p>` : "") +
+      `<div class="beat-list">` +
+      beats.map((b, idx) => {
+        const hookBeat = idx === 0 && isHook(b.name);
+        const say = hookBeat && isChanged && hookText ? hookText : b.say;
+        const seen = hookBeat && isChanged && h && h.frame0 ? h.frame0 : b.on_screen;
+        const props = [];
+        if (b.on_screen_text) props.push([t("on_screen_text"), `<span class="pv-prop__mono">${esc(b.on_screen_text)}</span>`]);
+        if (seen) props.push([t("on_screen"), esc(seen)]);
+        if (b.sound) props.push([t("sound"), esc(b.sound)]);
+        return (
+          `<article class="beat-item${hookBeat ? " beat-item--hook" : ""}" id="beat-${idx}">` +
+          `<div class="beat-item__head">` +
+          `<span class="pv-eyebrow">${esc(b.name)}${b.time ? ` <span class="pv-eyebrow__sub">· ${esc(b.time)}</span>` : ""}</span>` +
+          (hookBeat && isChanged ? `<span class="pv-badge pv-badge--fav">${esc(t("preview_badge", { id: selectedId }))}</span>` : "") +
+          `</div>` +
+          (say ? `<p class="beat-item__say">${esc(say)}</p>` : "") +
+          (props.length ? `<dl class="pv-props">${props.map(([k, v]) => prop(k, v)).join("")}</dl>` : "") +
+          `</article>`
+        );
+      }).join("") +
+      `</div>`;
+
+    // Voice only
+    const spoken = SCRIPT_DATA.spoken || [];
+    document.getElementById("pane-spoken").innerHTML =
+      `<div class="spoken-block">` +
+      spoken.map((p, idx) => {
+        const hookPara = idx === 0 && isHook(p.tag);
+        const text = hookPara && isChanged && hookText ? hookText : p.text;
+        return `<p class="spoken-p${hookPara ? " spoken-p--hook" : ""}"><span class="spoken-tag">[${esc(p.tag || t("text"))}]</span>${esc(text)}</p>`;
+      }).join("") +
+      `</div>`;
+
+    // For recording
+    const clips = SCRIPT_DATA.clips || [];
+    document.getElementById("pane-recording").innerHTML = clips.length
+      ? `<div class="clips-table-wrap"><table class="clips-table"><thead><tr><th>${esc(t("clip"))}</th><th>${esc(t("part"))}</th>` +
+        `<th>${esc(t("sentence"))}</th><th>${esc(t("how_to_say"))}</th></tr></thead><tbody>` +
+        clips.map((c, idx) => {
+          const hookClip = idx === 0 && isHook(c.part);
+          const sentence = hookClip && isChanged && hookText ? hookText : c.sentence;
+          return `<tr><td>${esc(c.clip)}</td><td>${esc(c.part)}</td><td>${esc(sentence)}</td><td>${esc(c.how)}</td></tr>`;
+        }).join("") +
+        `</tbody></table></div>`
+      : `<p style="color:var(--ds-text-muted)">${esc(t("no_recording_table"))}</p>`;
+
+    // Concept
+    const concept = SCRIPT_DATA.concept || [];
+    document.getElementById("pane-concept").innerHTML = concept.length
+      ? `<ul class="concept-list">${concept.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`
+      : `<p style="color:var(--ds-text-muted)">${esc(t("no_concept"))}</p>`;
+  }
+
+  function selectHook(id, persist = true) {
+    selectedId = String(id);
+    renderHero();
+    renderHooksList();
+    renderScript();
+    if (persist) saveHook(selectedId);
+  }
+
+  document.getElementById("hooks-grid").addEventListener("click", e => {
+    const card = e.target.closest(".hook-card[data-hook-id]");
+    if (!card) return;
+    const id = card.dataset.hookId;
+    if (id !== selectedId) selectHook(id, true);
+  });
+
+  document.getElementById("hooks-grid").addEventListener("change", e => {
+    if (e.target.name === "hook-choice" && e.target.value !== selectedId) selectHook(e.target.value, true);
+  });
+
+  document.getElementById("round-tabs").addEventListener("click", e => {
+    const btn = e.target.closest("[data-round]");
+    if (!btn) return;
+    activeRound = btn.dataset.round;
+    renderHooksList();
+  });
+
+  document.getElementById("sort-seg").addEventListener("click", e => {
+    const btn = e.target.closest("[data-sort]");
+    if (!btn) return;
+    sortMode = btn.dataset.sort;
+    document.querySelectorAll("#sort-seg [data-sort]").forEach(b => {
+      const on = b === btn;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
+    renderHooksList();
+  });
+
+  document.getElementById("hero-restore").addEventListener("click", () => {
+    if (originalId) selectHook(originalId, true);
+  });
+
+  document.getElementById("script-tabs").addEventListener("click", e => {
+    const btn = e.target.closest("[data-pane]");
+    if (!btn) return;
+    const pane = btn.dataset.pane;
+    document.querySelectorAll("#script-tabs [data-pane]").forEach(b => {
+      const on = b === btn;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
+    document.querySelectorAll(".script-pane").forEach(p => {
+      p.classList.toggle("is-active", p.id === `pane-${pane}`);
+    });
+  });
+
+  // First render, then the choice saved on the server
+  renderHero();
+  renderHooksList();
+  renderScript();
+
+  if (live) {
+    fetch("state", { cache: "no-store" })
+      .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+      .then(state => {
+        if (state && state.hook && hookById.has(String(state.hook))) {
+          selectedId = String(state.hook);
+          activeRound = roundOf(selectedId) || activeRound;
+          renderHero();
+          renderHooksList();
+          renderScript();
+          setStatus("saved", t("saved_hook", { id: selectedId }), t("saved_short", { id: selectedId }));
+        } else {
+          setStatus("idle", t("autosave_ready"), "");
+        }
+      })
+      .catch(() => {
+        setStatus("error", t("state_failed"), t("offline"));
+      });
+  } else {
+    setStatus("offline", t("local_file"), "");
+  }
+
+  let cpTimer = null;
+  cpBtn.addEventListener("click", async () => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(res.value);
+      } else {
+        res.select();
+        document.execCommand("copy");
+      }
+      cpBtn.textContent = t("copied");
+      clearTimeout(cpTimer);
+      cpTimer = setTimeout(() => { cpBtn.textContent = t("copy_choice"); }, 1800);
+    } catch (_) {
+      dock.classList.add("is-expanded");
+      res.select();
+    }
+  });
+
+  dockToggle.addEventListener("click", () => {
+    const open = dock.classList.toggle("is-expanded");
+    dockToggle.setAttribute("aria-expanded", String(open));
+    dockToggle.textContent = open ? t("hide") : t("summary");
+  });
+})();
+</script>
+</body>
+</html>

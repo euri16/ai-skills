@@ -130,7 +130,7 @@ fi
 
 if have cwebp; then report cwebp ok "cwebp" ""; else report cwebp missing "cwebp" "$(pkg webp webp)"; fi
 
-# The sounds and b-roll pages take their styles from analyze-video and are served by its server
+# The sounds, b-roll and script pages take their styles from analyze-video and are served by its server
 if [ -f "$skills_dir/analyze-video/assets/preview-base.css" ]; then report pages ok "analyze-video (page styles)" ""
 else report pages missing "analyze-video (page styles)" "install the analyze-video skill next to the other skills"; fi
 
@@ -160,7 +160,7 @@ recommend-video-hook||
 research-content-topic||
 schedule-social-piece|node18 buffer media ffmpeg x264|uv heaac tz
 write-caption||
-write-short-video-script||"
+write-short-video-script||python pages"
 
 echo
 echo "Skills"
