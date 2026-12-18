@@ -4,7 +4,7 @@ Reusable [Agent Skills](https://agentskills.io) for building with AI beyond code
 
 There are two sets:
 
-- **[Video Assistant](plugins/video-assistant)** takes short vertical videos from research to scheduling. [Install with your agent](plugins/video-assistant/README.md#install-with-your-agent) and [configure your workspace](plugins/video-assistant/README.md#workspace-configuration-video-assistantjson).
+- **[Video Assistant](plugins/video-assistant)** takes short vertical videos from research to scheduling. [Follow the four-part guide](plugins/video-assistant/README.md#guides). [Install with your agent](plugins/video-assistant/README.md#install-with-your-agent) and [configure your workspace](plugins/video-assistant/README.md#workspace-configuration-video-assistantjson).
 - **[Orchestrator pattern](#orchestrator-pattern):** keeps a project's knowledge on disk so every new session starts knowing how the work is done, and keeps those documents true with two rules. Its five skills are plain skill folders in [`skills/`](skills), not a plugin.
 
 ## Install the video assistant
