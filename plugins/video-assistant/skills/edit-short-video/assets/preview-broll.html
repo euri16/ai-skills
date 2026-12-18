@@ -1,0 +1,826 @@
+<!doctype html>
+<html lang="{{L.lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{L.heading}} · {{TITLE}}</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2315171C'/%3E%3Cpolygon points='12,9 24,16 12,23' fill='%234F8CFF'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/_brand/fonts/fonts.css">
+<style>
+{{BASE_STYLES}}
+
+/* B-roll preview */
+.broll-pieces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.broll-piece-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 7px 14px;
+  border-radius: var(--ds-radius-md);
+  border: 1px solid var(--ds-border);
+  background: var(--ds-surface-1);
+  color: var(--ds-text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--ds-duration-fast) var(--ds-ease-out),
+              border-color var(--ds-duration-fast) var(--ds-ease-out),
+              color var(--ds-duration-fast) var(--ds-ease-out);
+}
+
+.broll-piece-tab:hover {
+  background: var(--ds-surface-2);
+  border-color: var(--ds-border-strong);
+  color: var(--ds-text-strong);
+}
+
+.broll-piece-tab.is-active {
+  background: var(--ds-surface-3);
+  border-color: var(--ds-accent-border);
+  color: var(--ds-text-strong);
+  box-shadow: var(--ds-rim);
+}
+
+.broll-piece-tab__count {
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-sunken);
+  color: var(--ds-text-subtle);
+}
+
+.broll-piece-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--ds-border-subtle);
+}
+
+.broll-piece-head h2 {
+  margin: 0;
+  font-family: var(--ds-font-display);
+  font-size: clamp(20px, 2.2vw, 24px);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  color: var(--ds-text-strong);
+}
+
+.broll-piece-head p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--ds-text-muted);
+  max-width: 68ch;
+}
+
+.broll-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+}
+
+@media (min-width: 740px) {
+  .broll-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+}
+
+@media (min-width: 1300px) {
+  .broll-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Compare mode: each beat takes the whole row */
+body.mode-compare .broll-grid { grid-template-columns: 1fr; }
+
+@media (min-width: 1440px) {
+  body.mode-compare .broll-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.broll-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-card-bg);
+  border: 1px solid var(--ds-border);
+  box-shadow: var(--ds-rim);
+  scroll-margin-top: 88px;
+}
+
+.broll-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 10px;
+}
+
+.broll-card__title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.broll-card__meta-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.broll-card__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.28;
+  color: var(--ds-text-strong);
+  overflow-wrap: anywhere;
+}
+
+.broll-card__context {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 12px;
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-sunken);
+  border: 1px solid var(--ds-border-subtle);
+  font-size: 13px;
+  line-height: 1.42;
+}
+
+.broll-card__sentence {
+  margin: 0;
+  color: var(--ds-text-strong);
+}
+
+.broll-card__note {
+  margin: 0;
+  color: var(--ds-text-muted);
+}
+
+.broll-stage {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+/* Two columns on a phone too: stacked, two vertical renders never fit on screen together */
+.broll-card.is-comparing .broll-stage {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 640px) {
+  .broll-card.is-comparing .broll-stage { gap: 12px; }
+}
+
+.broll-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.broll-slot__label {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ds-text-subtle);
+}
+
+.broll-card.is-comparing .broll-slot__label { display: flex; }
+.broll-card.is-comparing .broll-tag-overlay,
+.broll-card.is-comparing .broll-dur-overlay { display: none; }
+
+.broll-frame {
+  position: relative;
+  width: 100%;
+  border-radius: var(--ds-radius-md);
+  overflow: hidden;
+  background: var(--ds-video-bg);
+  border: 1px solid var(--ds-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.broll-frame video {
+  width: 100%;
+  max-height: 540px;
+  height: auto;
+  display: block;
+  object-fit: contain;
+  background: var(--ds-video-bg);
+}
+
+@media (max-width: 639px) {
+  .broll-frame video { max-height: 68vh; }
+}
+
+.broll-play {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--ds-text) 60%, transparent);
+  background: var(--ds-overlay);
+  color: var(--ds-text-strong);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform var(--ds-duration-fast) var(--ds-ease-out),
+              background var(--ds-duration-fast) var(--ds-ease-out),
+              border-color var(--ds-duration-fast) var(--ds-ease-out);
+}
+
+.broll-play:hover {
+  background: var(--ds-accent);
+  border-color: var(--ds-accent);
+  color: var(--ds-on-accent);
+  transform: scale(1.06);
+}
+
+.broll-frame.is-loaded .broll-play { display: none; }
+
+.broll-tag-overlay,
+.broll-dur-overlay {
+  position: absolute;
+  padding: 3px 9px;
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-overlay);
+  border: 1px solid color-mix(in srgb, var(--ds-text) 20%, transparent);
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ds-text-strong);
+  pointer-events: none;
+}
+
+.broll-tag-overlay {
+  top: 10px;
+  left: 10px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.broll-tag-overlay--guide {
+  border-color: var(--ds-accent-border);
+  color: var(--ds-accent);
+}
+
+.broll-dur-overlay {
+  right: 10px;
+  bottom: 10px;
+}
+
+.broll-frame.is-loaded .broll-dur-overlay { display: none; }
+
+.broll-specs {
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  color: var(--ds-text-subtle);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+}
+
+.broll-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ds-border-subtle);
+}
+
+.broll-controls__group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.broll-empty {
+  padding: 36px 20px;
+  text-align: center;
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-surface-1);
+  border: 1px dashed var(--ds-border-strong);
+  color: var(--ds-text-muted);
+}
+
+.broll-sync-btn { display: none; }
+.broll-card.is-comparing .broll-sync-btn { display: inline-flex; }
+
+.broll-modal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.broll-piece-panel { display: none; }
+.broll-piece-panel.is-active { display: block; }
+</style>
+</head>
+<body>
+<header class="pv-topbar">
+  <div class="pv-topbar__inner">
+    <div class="pv-brand">
+      <div class="pv-kicker">
+        <span class="pv-kicker__tag">{{L.heading}}</span>
+        <span>{{SUMMARY}}</span>
+      </div>
+      <h1 class="pv-title">{{TITLE}}</h1>
+    </div>
+    <div class="pv-topbar__right">
+      <div class="pv-seg" id="global-mode" role="group" aria-label="{{L.version}}">
+        <button type="button" class="pv-seg__btn is-active" data-mode="clean" aria-pressed="true"><span class="pv-seg__dot"></span>{{L.clean}}</button>
+        <button type="button" class="pv-seg__btn" data-mode="guide" aria-pressed="false"><span class="pv-seg__dot"></span>{{L.guide}}</button>
+        <button type="button" class="pv-seg__btn" data-mode="compare" aria-pressed="false"><span class="pv-seg__dot"></span>{{L.compare}}</button>
+      </div>
+      <div class="pv-seg" id="global-speed" role="group" aria-label="{{L.speed}}">
+        <button type="button" class="pv-seg__btn" data-speed="0.5" aria-pressed="false">0.5×</button>
+        <button type="button" class="pv-seg__btn is-active" data-speed="1" aria-pressed="true">1×</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="pv-layout pv-layout--no-dock">
+  <aside class="pv-rail" aria-label="{{L.beat_nav}}">
+    <div class="pv-rail__head" id="rail-head">{{L.beats}}</div>
+    <div id="rail-links"></div>
+  </aside>
+
+  <main>
+    <div class="broll-pieces" id="piece-tabs" role="tablist" aria-label="{{L.pieces_nav}}"></div>
+    <nav class="pv-jump-strip" id="jump-strip" aria-label="{{L.jump}}"></nav>
+    <div id="pieces-container"></div>
+  </main>
+</div>
+
+<div class="pv-modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="pv-modal__panel">
+    <div class="pv-modal__head">
+      <h2 class="pv-modal__title" id="modal-title">{{L.enlarged}}</h2>
+      <button type="button" class="pv-btn pv-btn--sm" id="modal-close">{{L.close}}</button>
+    </div>
+    <video id="modal-video" class="pv-modal__video" controls playsinline loop></video>
+    <div class="broll-modal-bar">
+      <div class="pv-seg" id="modal-variants" role="group" aria-label="{{L.change_version}}"></div>
+      <a class="pv-btn pv-btn--sm" id="modal-open" href="#" target="_blank" rel="noopener">{{L.open_mp4}}</a>
+    </div>
+  </div>
+</div>
+
+<script>
+const BROLL_DATA = {{DATA_JSON}};
+
+(() => {
+  // Interface texts come from the LABELS block of scripts/preview-broll.py (or the folder's labels.json)
+  const L = {{LABELS_JSON}};
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (m, k) => (k in values ? values[k] : m));
+  const plural = (name, n) => fill(L[`${name}_${n === 1 ? "one" : "many"}`], { count: n });
+
+  const PLAY_SVG = '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+  const ZOOM_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+  const LOOP_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>';
+  const EXT_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>';
+
+  const pieces = BROLL_DATA.pieces || [];
+  const pieceTabs = document.getElementById("piece-tabs");
+  const piecesContainer = document.getElementById("pieces-container");
+  const railLinks = document.getElementById("rail-links");
+  const railHead = document.getElementById("rail-head");
+  const jumpStrip = document.getElementById("jump-strip");
+  const globalModeEl = document.getElementById("global-mode");
+  const globalSpeedEl = document.getElementById("global-speed");
+
+  let activePieceId = pieces[0] ? pieces[0].id : null;
+  let globalMode = "clean";
+  let globalSpeed = 1;
+  let posterObs = null;
+
+  // The global buttons show only the versions some beat has
+  const allBeats = pieces.flatMap(p => p.beats);
+  const hasClean = allBeats.some(b => b.renders.some(r => r.type === "clean"));
+  const hasGuide = allBeats.some(b => b.renders.some(r => r.type === "guide"));
+  const hasPair = allBeats.some(b => {
+    const types = new Set(b.renders.map(r => r.type));
+    return types.has("clean") && types.has("guide");
+  });
+  if (!hasClean && hasGuide) globalMode = "guide";
+  if (!hasGuide && !hasClean) {
+    globalModeEl.style.display = "none";
+  } else {
+    globalModeEl.querySelector('[data-mode="guide"]').style.display = hasGuide ? "" : "none";
+    globalModeEl.querySelector('[data-mode="clean"]').style.display = hasClean ? "" : "none";
+    globalModeEl.querySelector('[data-mode="compare"]').style.display = hasPair ? "" : "none";
+    globalModeEl.querySelectorAll("[data-mode]").forEach(b => {
+      const on = b.dataset.mode === globalMode;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
+  }
+
+  function esc(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function formatSpecs(r) {
+    const parts = [];
+    if (r.width && r.height) parts.push(`${r.width}×${r.height}`);
+    if (r.fps) parts.push(`${r.fps} fps`);
+    if (r.duration_txt) parts.push(r.duration_txt);
+    if (r.size_txt) parts.push(r.size_txt);
+    return parts.join(" · ");
+  }
+
+  function pickRender(beat, preferredType) {
+    return beat.renders.find(r => r.type === preferredType) || beat.renders[0];
+  }
+
+  // A video loads only when played and is unloaded when another one plays: the browser keeps six connections per
+  // server, and a page full of loading videos makes the one tapped wait for the others
+  function unloadVideo(v) {
+    if (!v || v.id === "modal-video") return;
+    v.pause();
+    v.removeAttribute("src");
+    v.load();
+    v.controls = false;
+    const frame = v.closest(".broll-frame");
+    if (frame) frame.classList.remove("is-loaded");
+  }
+
+  function unloadAllExcept(keep) {
+    document.querySelectorAll(".broll-frame video[src]").forEach(v => {
+      if (!keep.has(v)) unloadVideo(v);
+    });
+  }
+
+  const cardVideos = (card, v) => (card.classList.contains("is-comparing") ? new Set(card.querySelectorAll("video")) : new Set([v]));
+
+  function playSlotVideo(v, seekTime = null, keep = null) {
+    unloadAllExcept(keep || new Set([v]));
+    if (!v.getAttribute("src")) {
+      v.src = v.dataset.src;
+      v.controls = true;
+      const frame = v.closest(".broll-frame");
+      if (frame) frame.classList.add("is-loaded");
+    }
+    v.playbackRate = globalSpeed;
+    if (seekTime !== null && Number.isFinite(seekTime) && seekTime >= 0) {
+      const applySeek = () => {
+        try { v.currentTime = Math.min(seekTime, Math.max(0, (v.duration || seekTime) - 0.05)); } catch (_) {}
+      };
+      if (v.readyState >= 1) applySeek();
+      else v.addEventListener("loadedmetadata", applySeek, { once: true });
+    }
+    v.play().catch(() => {});
+  }
+
+  function slotMarkup(r) {
+    const ratio = r.width && r.height ? `${r.width} / ${r.height}` : "9 / 16";
+    const tagCls = r.type === "guide" ? "broll-tag-overlay broll-tag-overlay--guide" : "broll-tag-overlay";
+    return (
+      `<div class="broll-slot" data-type="${esc(r.type)}">` +
+      `<div class="broll-slot__label"><span>${esc(r.label)}</span><span>${esc(r.duration_txt || "")}</span></div>` +
+      `<div class="broll-frame">` +
+      `<video data-src="${esc(r.file)}"${r.poster ? ` data-poster="${esc(r.poster)}"` : ""} ` +
+      `style="aspect-ratio:${ratio}" preload="none" playsinline loop></video>` +
+      `<button type="button" class="broll-play" aria-label="${esc(fill(L.play, { label: r.label }))}">${PLAY_SVG}</button>` +
+      `<span class="${tagCls}">${esc(r.label)}</span>` +
+      (r.duration_txt ? `<span class="broll-dur-overlay">${esc(r.duration_txt)}</span>` : "") +
+      `</div>` +
+      `<div class="broll-specs">${esc(formatSpecs(r))}</div>` +
+      `</div>`
+    );
+  }
+
+  function wireSlot(slot, card) {
+    const v = slot.querySelector("video");
+    if (v.dataset.poster) {
+      if (posterObs) posterObs.observe(v);
+      else { v.poster = v.dataset.poster; v.removeAttribute("data-poster"); }
+    }
+    slot.querySelector(".broll-play").addEventListener("click", () => playSlotVideo(v, null, cardVideos(card, v)));
+    v.addEventListener("play", () => {
+      unloadAllExcept(cardVideos(card, v));
+      v.playbackRate = globalSpeed;
+    });
+    const loopBtn = card.querySelector("[data-action='loop']");
+    if (loopBtn) v.loop = loopBtn.getAttribute("aria-pressed") === "true";
+  }
+
+  function renderStage(card, beat, mode) {
+    const stage = card.querySelector(".broll-stage");
+    const prev = stage.querySelector("video[src]");
+    const prevTime = prev ? prev.currentTime : null;
+    const wasPlaying = prev ? !prev.paused : false;
+    stage.querySelectorAll("video[src]").forEach(unloadVideo);
+
+    const clean = beat.renders.find(r => r.type === "clean");
+    const guide = beat.renders.find(r => r.type === "guide");
+    const compare = mode === "compare" && clean && guide;
+
+    card.classList.toggle("is-comparing", !!compare);
+    card.dataset.activeMode = compare ? "compare" : pickRender(beat, mode).type;
+    const syncBtn = card.querySelector("[data-action='sync']");
+    if (syncBtn) syncBtn.textContent = L.play_both;
+
+    card.querySelectorAll(".broll-card-seg [data-var]").forEach(b => {
+      const on = b.dataset.var === card.dataset.activeMode;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
+
+    const openLink = card.querySelector("[data-action='open']");
+    if (compare) {
+      stage.innerHTML = slotMarkup(clean) + slotMarkup(guide);
+      if (openLink) openLink.href = clean.file;
+    } else {
+      const chosen = pickRender(beat, mode);
+      stage.innerHTML = slotMarkup(chosen);
+      if (openLink) openLink.href = chosen.file;
+    }
+
+    stage.querySelectorAll(".broll-slot").forEach(slot => wireSlot(slot, card));
+    // Side by side only the clean render is heard: the same audio twice would echo
+    if (compare) stage.querySelectorAll('.broll-slot[data-type="guide"] video').forEach(v => { v.muted = true; });
+
+    if (!compare && wasPlaying && prevTime !== null) {
+      const v = stage.querySelector("video");
+      if (v) playSlotVideo(v, prevTime);
+    }
+  }
+
+  function renderPieces() {
+    if ("IntersectionObserver" in window) {
+      posterObs = new IntersectionObserver(
+        entries => entries.forEach(e => {
+          if (!e.isIntersecting) return;
+          e.target.poster = e.target.dataset.poster;
+          e.target.removeAttribute("data-poster");
+          posterObs.unobserve(e.target);
+        }),
+        { rootMargin: "400px 0px" }
+      );
+    }
+
+    if (pieces.length <= 1) {
+      pieceTabs.style.display = "none";
+    } else {
+      pieceTabs.innerHTML = pieces.map(p => {
+        const on = p.id === activePieceId;
+        return (
+          `<button type="button" role="tab" class="broll-piece-tab${on ? " is-active" : ""}" ` +
+          `aria-selected="${on}" data-piece="${esc(p.id)}"><span>${esc(p.title)}</span>` +
+          `<span class="broll-piece-tab__count">${p.beats.length}</span></button>`
+        );
+      }).join("");
+    }
+
+    piecesContainer.innerHTML = "";
+    pieces.forEach(piece => {
+      const panel = document.createElement("div");
+      panel.className = "broll-piece-panel" + (piece.id === activePieceId ? " is-active" : "");
+      panel.dataset.piecePanel = piece.id;
+
+      const head = document.createElement("div");
+      head.className = "broll-piece-head";
+      head.innerHTML =
+        `<div><h2>${esc(piece.title)}</h2>` + (piece.subtitle ? `<p>${esc(piece.subtitle)}</p>` : "") + `</div>` +
+        `<span class="pv-chip">${esc(plural("beats", piece.beats.length))} · ${esc(plural("renders", piece.total_renders))}</span>`;
+      panel.append(head);
+
+      if (!piece.beats.length) {
+        const empty = document.createElement("div");
+        empty.className = "broll-empty";
+        empty.textContent = L.empty;
+        panel.append(empty);
+        piecesContainer.append(panel);
+        return;
+      }
+
+      const grid = document.createElement("div");
+      grid.className = "broll-grid";
+      piece.beats.forEach(beat => {
+        const card = document.createElement("article");
+        card.className = "broll-card";
+        card.id = `beat-${piece.id}-${beat.id}`;
+
+        const hasBoth = beat.renders.some(r => r.type === "clean") && beat.renders.some(r => r.type === "guide");
+        const varBtns = beat.renders.map(r =>
+          `<button type="button" class="pv-seg__btn" data-var="${esc(r.type)}" aria-pressed="false">${esc(r.label)}</button>`
+        ).join("") + (hasBoth ? `<button type="button" class="pv-seg__btn" data-var="compare" aria-pressed="false">${esc(L.side_by_side)}</button>` : "");
+
+        const context = beat.sentence || beat.note
+          ? `<div class="broll-card__context">` +
+            (beat.sentence ? `<p class="broll-card__sentence">${esc(fill(L.quote, { sentence: beat.sentence }))}</p>` : "") +
+            (beat.note ? `<p class="broll-card__note">${esc(beat.note)}</p>` : "") +
+            `</div>`
+          : "";
+
+        card.innerHTML =
+          `<div class="broll-card__head"><div class="broll-card__title-wrap"><div class="broll-card__meta-row">` +
+          `<span class="pv-badge--clip">${esc(beat.part || beat.id)}</span>` +
+          (beat.time ? `<span class="pv-chip">${esc(beat.time)}</span>` : "") +
+          `</div><h3 class="broll-card__title">${esc(beat.title)}</h3></div>` +
+          (beat.renders.length > 1 ? `<div class="pv-seg broll-card-seg" role="group" aria-label="${esc(L.beat_version)}">${varBtns}</div>` : "") +
+          `</div>` + context +
+          `<div class="broll-stage"></div>` +
+          `<div class="broll-controls"><div class="broll-controls__group">` +
+          `<button type="button" class="pv-btn pv-btn--primary pv-btn--sm broll-sync-btn" data-action="sync">${esc(L.play_both)}</button>` +
+          `<button type="button" class="pv-btn pv-btn--sm pv-btn--active" data-action="loop" aria-pressed="true">${LOOP_SVG} ${esc(L.loop)}</button>` +
+          `<button type="button" class="pv-btn pv-btn--sm" data-action="zoom">${ZOOM_SVG} ${esc(L.enlarge)}</button>` +
+          `</div><a class="pv-btn pv-btn--ghost pv-btn--sm" data-action="open" href="${esc(beat.renders[0].file)}" target="_blank" rel="noopener">${EXT_SVG} ${esc(L.mp4)}</a>` +
+          `</div>`;
+
+        card.querySelectorAll(".broll-card-seg [data-var]").forEach(btn => {
+          btn.addEventListener("click", () => renderStage(card, beat, btn.dataset.var));
+        });
+
+        const loopBtn = card.querySelector("[data-action='loop']");
+        loopBtn.addEventListener("click", () => {
+          const on = loopBtn.getAttribute("aria-pressed") !== "true";
+          loopBtn.setAttribute("aria-pressed", String(on));
+          loopBtn.classList.toggle("pv-btn--active", on);
+          card.querySelectorAll("video").forEach(v => { v.loop = on; });
+        });
+
+        const syncBtn = card.querySelector("[data-action='sync']");
+        syncBtn.addEventListener("click", () => {
+          const vids = [...card.querySelectorAll("video")];
+          if (!vids.length) return;
+          if (vids.some(v => !v.paused && v.getAttribute("src"))) {
+            vids.forEach(v => v.pause());
+            syncBtn.textContent = L.play_both;
+          } else {
+            const keep = new Set(vids);
+            vids.forEach(v => playSlotVideo(v, 0, keep));
+            syncBtn.textContent = L.pause_both;
+          }
+        });
+
+        card.querySelector("[data-action='zoom']").addEventListener("click", () => openModal(beat, card.dataset.activeMode));
+
+        renderStage(card, beat, globalMode);
+        grid.append(card);
+      });
+      panel.append(grid);
+      piecesContainer.append(panel);
+    });
+
+    updateNavigation();
+  }
+
+  function updateNavigation() {
+    const piece = pieces.find(p => p.id === activePieceId);
+    if (!piece) return;
+    railHead.textContent = `${L.beats} (${piece.beats.length})`;
+    const links = piece.beats.map(b =>
+      `<a class="pv-jump__item" href="#beat-${esc(piece.id)}-${esc(b.id)}" data-jump="${esc(b.id)}">` +
+      `<span class="pv-jump__code">${esc(b.part || b.id)}</span>` +
+      `<span class="pv-jump__label">${esc(b.title)}</span></a>`
+    ).join("");
+    railLinks.innerHTML = links;
+    jumpStrip.innerHTML = links;
+  }
+
+  pieceTabs.addEventListener("click", e => {
+    const btn = e.target.closest("[data-piece]");
+    if (!btn) return;
+    activePieceId = btn.dataset.piece;
+    unloadAllExcept(new Set());
+    pieceTabs.querySelectorAll("[data-piece]").forEach(b => {
+      const on = b.dataset.piece === activePieceId;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-selected", String(on));
+    });
+    piecesContainer.querySelectorAll("[data-piece-panel]").forEach(p => {
+      p.classList.toggle("is-active", p.dataset.piecePanel === activePieceId);
+    });
+    updateNavigation();
+  });
+
+  globalModeEl.addEventListener("click", e => {
+    const btn = e.target.closest("[data-mode]");
+    if (!btn) return;
+    globalMode = btn.dataset.mode;
+    document.body.classList.toggle("mode-compare", globalMode === "compare");
+    globalModeEl.querySelectorAll("[data-mode]").forEach(b => {
+      const on = b === btn;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
+    pieces.forEach(piece => piece.beats.forEach(beat => {
+      const card = document.getElementById(`beat-${piece.id}-${beat.id}`);
+      if (card) renderStage(card, beat, globalMode);
+    }));
+  });
+
+  globalSpeedEl.addEventListener("click", e => {
+    const btn = e.target.closest("[data-speed]");
+    if (!btn) return;
+    globalSpeed = parseFloat(btn.dataset.speed) || 1;
+    globalSpeedEl.querySelectorAll("[data-speed]").forEach(b => {
+      const on = b === btn;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
+    document.querySelectorAll("video").forEach(v => { v.playbackRate = globalSpeed; });
+  });
+
+  // Enlarged view, switching versions at the same instant
+  const modal = document.getElementById("modal");
+  const modalTitle = document.getElementById("modal-title");
+  const modalVideo = document.getElementById("modal-video");
+  const modalVariants = document.getElementById("modal-variants");
+  const modalOpen = document.getElementById("modal-open");
+  const modalClose = document.getElementById("modal-close");
+
+  function setModalRender(beat, type, keepTime = false) {
+    const r = pickRender(beat, type);
+    const t = keepTime ? modalVideo.currentTime : 0;
+    modalTitle.textContent = `${beat.part || beat.id} · ${beat.title} (${r.label})`;
+    modalVideo.src = r.file;
+    modalVideo.poster = r.poster || "";
+    modalVideo.playbackRate = globalSpeed;
+    modalOpen.href = r.file;
+    if (keepTime && t > 0) {
+      modalVideo.addEventListener("loadedmetadata", () => {
+        try { modalVideo.currentTime = Math.min(t, Math.max(0, (modalVideo.duration || t) - 0.05)); } catch (_) {}
+      }, { once: true });
+    }
+    modalVideo.play().catch(() => {});
+    modalVariants.querySelectorAll("[data-mvar]").forEach(b => {
+      const on = b.dataset.mvar === r.type;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
+  }
+
+  function openModal(beat, mode) {
+    unloadAllExcept(new Set());
+    modalVariants.innerHTML = beat.renders.map(r =>
+      `<button type="button" class="pv-seg__btn" data-mvar="${esc(r.type)}" aria-pressed="false">${esc(r.label)}</button>`
+    ).join("");
+    modalVariants.style.display = beat.renders.length > 1 ? "" : "none";
+    modalVariants.onclick = ev => {
+      const b = ev.target.closest("[data-mvar]");
+      if (b) setModalRender(beat, b.dataset.mvar, true);
+    };
+    modal.classList.add("is-open");
+    setModalRender(beat, mode === "compare" ? "clean" : mode, false);
+    modalClose.focus();
+  }
+
+  function closeModal() {
+    modal.classList.remove("is-open");
+    modalVideo.pause();
+    modalVideo.removeAttribute("src");
+    modalVideo.load();
+  }
+
+  modalClose.addEventListener("click", closeModal);
+  modal.addEventListener("click", e => { if (e.target === modal) closeModal(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && modal.classList.contains("is-open")) closeModal(); });
+
+  renderPieces();
+})();
+</script>
+</body>
+</html>

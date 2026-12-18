@@ -42,7 +42,8 @@ Check these when the skill is invoked, before doing anything else. Check that en
 | `VOICE_PITCH_RANGE` | No | Pitch search range of `score-takes.py`, as `min-max` in Hz; without it, 60 to 500 Hz, which covers low and high adult voices and children | Only to narrow it to one voice when the pitch measurements jump an octave: `export VOICE_PITCH_RANGE=70-300` |
 | `WHISPER_VOCABULARY` | No | The workspace's standing list of proper names and jargon (the creator's name, brand and product terms), comma-separated; it is always added to the Whisper prompt, before the per-call vocabulary argument | `export WHISPER_VOCABULARY="Name, Brand, term"` |
 | `CONTACT_SHEET_BG`, `CONTACT_SHEET_ACCENT` | No | Hex colors of the contact sheets and frame sheets; without them, a neutral palette (`#15171C` and `#4F8CFF`) | Export the brand colors of `brand-guide/visual-identity.md`, for example `export CONTACT_SHEET_ACCENT="#4F8CFF"` |
-| `brand-guide/visual-identity.md` | No | The brand colors for those variables and for the tokens of `assets/choose-takes.html` | Write it following `CONVENTIONS.md`; `examples/crumb-theory/brand-guide/visual-identity.md` is a filled-in example |
+| `brand-guide/visual-identity.md` | No | The brand colors for those variables and for the base colors at the top of `assets/preview-base.css`, the styles of the takes, sounds and b-roll pages | Write it following `CONVENTIONS.md`; `examples/crumb-theory/brand-guide/visual-identity.md` is a filled-in example |
+| `brand-guide/assets/fonts/fonts.css` | No | The brand fonts of those pages: `serve-choice-page.py` serves the `assets/fonts/` folder of `$BRAND_DIR`, or else of the first `brand-guide/` in the current folder or above the served one, and the pages use its `--font-display`, `--font-text` and `--font-mono`; without it, the system fonts | Write it following `CONVENTIONS.md`; `export BRAND_DIR=<path to brand-guide>` when the server runs outside the workspace |
 | `social/<piece>/script.md` with its "For recording" table | No | Assigning each take to its script sentence in a recording by sentences; without it, the takes are grouped by clip and the user confirms each sentence | Written by hand or, if it is installed, by the `write-short-video-script` skill |
 | Skill `generate-ai-images` | No | Editing the closest frame when a gesture exists in no take (`references/find-gesture.md`); without it, the way out is a new photo | Install the `generate-ai-images` skill of the video-assistant plugin next to this one |
 
@@ -78,7 +79,8 @@ The same scripts run on macOS and Linux. Everything runs on one computer. Transc
 | `frames.sh <video> <dir> [t1 t2 ...]` | Frames and contact sheet (without times, 12 spread out); it stops with a message if Chrome is missing or the file has no video stream |
 | `uv run -q --with pillow python frame-sheet.py <video> <output> <start> <duration> [--fps 6] [--crop x,y,w,h] [--width 270] [--cols 9]` | Every frame of a short stretch with its time, to find an exact gesture (see `references/find-gesture.md`) |
 | `whisper.py` | The transcription backend the other scripts import; `python3 scripts/whisper.py --uv-args` prints the `uv run` dependencies it needs on this machine |
-| `takes.sh`, `vad.py`, `voice-bank.py`, `choose-takes.py`, `score-takes.py`, `cuts.py`, `gaze.py`, `audit-cuts.py`, `check-cuts.py`, `serve-choice-page.py` | Recording by sentences (see `references/sentence-recording.md`) |
+| `takes.sh`, `vad.py`, `voice-bank.py`, `choose-takes.py`, `score-takes.py`, `cuts.py`, `gaze.py`, `audit-cuts.py`, `check-cuts.py` | Recording by sentences (see `references/sentence-recording.md`) |
+| `serve-choice-page.py <dir> [port] [state.json\|-] [page]` | Serves the editing pages and saves each choice in their JSON: takes (`sentences.json`), the sounds of `find-video-audio` (`sounds.json`) and the b-roll of `edit-short-video` (`-`, read only); usage in its docstring |
 
 ## Deliver
 

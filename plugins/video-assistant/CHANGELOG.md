@@ -2,6 +2,20 @@
 
 All notable changes to the video-assistant plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-18
+
+### Added
+
+- `edit-short-video`: `preview-broll.py` builds a page to review the b-roll renders of each beat clean, with the camera guide, side by side or enlarged, from a `broll.json` manifest or by pairing the files by name.
+- `analyze-video`: `assets/preview-base.css`, the styles the takes, sounds and b-roll pages share, with neutral colors to replace with the brand's and the brand fonts loaded from the workspace.
+- `check-setup`: reports whether `analyze-video` is installed next to `find-video-audio` and `edit-short-video`, which take their page styles from it.
+
+### Changed
+
+- The takes and sounds pages work on a phone (each sentence's takes in a carousel) and on a computer (a grid with an index on the side), load posters and videos only when needed, and say "Saved" only once the server confirms the choice is on disk, with "Retry" when it fails. The sounds page filters the moments into all, to choose and signature.
+- `serve-choice-page.py` writes the JSON file whole (temporary file, fsync and rename, keeping its mode and symlink), answers `{"ok", "clip", "choice"}` or an error, opens the page at `/`, serves byte ranges, serves the brand fonts at `/_brand/fonts/` and serves a page read only when the state file is `-`.
+- `find-video-audio` needs `analyze-video` for its choice page.
+
 ## [1.0.0] - 2026-12-17
 
 ### Added

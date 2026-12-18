@@ -1,6 +1,22 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Choose takes</title>
-<!-- Labels the scripts write (scripts/labels.py reads them); translate them here together with the rest of the page. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Choose takes · {{TITLE}}</title>
+<!-- Every text of this page lives in this template: translate it here (the labels below, the page and the TEXT block
+     of the script) to show the page in another language. -->
+<!-- Labels the scripts write (scripts/labels.py reads them); {take} and {count} are filled in by them. -->
 <meta name="label-favorite" content="My favorite"><meta name="label-note" content="Note"><meta name="label-take" content="Take">
+<meta name="label-play" content="Play {take}">
+<meta name="label-enlarge" content="Enlarge {take}">
+<meta name="label-swipe" content="{count} takes · swipe →">
+<meta name="label-discarded-one" content="{count} discarded take (see why)">
+<meta name="label-discarded-many" content="{count} discarded takes (see why)">
+<meta name="label-sentences-one" content="{count} sentence">
+<meta name="label-sentences-many" content="{count} sentences">
+<meta name="label-takes-one" content="{count} take">
+<meta name="label-takes-many" content="{count} takes">
 <!-- Reasons and warnings score-takes.py and cuts.py write into sentences.json; {take} and {reason} are filled in by them. -->
 <meta name="label-reason-exact" content="says the exact sentence">
 <meta name="label-reason-faithful" content="the most faithful to the sentence">
@@ -18,52 +34,597 @@
 <meta name="label-warning-no-pause" content="no take holds the pause still: it is cut when the voice ends">
 <meta name="label-warning-eyes-all" content="the eyes move before the last word ends in every take: the whole word is kept">
 <meta name="label-warning-eyes-favorite" content="{take} moves the eyes at the end; the ones that do not sound worse">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2315171C'/%3E%3Cpolygon points='12,9 24,16 12,23' fill='%234F8CFF'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/_brand/fonts/fonts.css">
 <style>
-/* Neutral default palette: replace these tokens with the workspace brand colors (brand-guide/visual-identity.md). */
-:root{--bg:#15171C;--fg:#F3F1EC;--ac:#4F8CFF;--card:#232730;--line:#3B4250;--on-ac:#0E1116}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 -apple-system,system-ui,sans-serif;padding:16px 16px 140px}
-h1{margin:0 0 4px} p{margin:0 0 16px;opacity:.85}
-section{margin:0 0 28px} h2{font-size:18px;margin:0 0 10px} h2 b{color:var(--ac)}
-.row{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px}
-.card{flex:0 0 200px;background:var(--card);border-radius:10px;padding:8px;cursor:pointer;border:3px solid transparent}
-.card:has(input:checked){border-color:var(--ac)}
-video{width:100%;border-radius:6px;background:#000;display:block}
-.card.fav{box-shadow:0 0 0 2px var(--ac) inset}
-.card em{display:inline-block;margin-top:4px;background:var(--ac);color:var(--on-ac);font-style:normal;font-weight:700;font-size:13px;padding:2px 8px;border-radius:999px}
-.reason{margin:-4px 0 10px;font-size:15px;opacity:.9}
-.card span{display:block;margin-top:6px;font-weight:600} small{display:block;opacity:.7;margin-top:4px}
-#out{position:fixed;left:0;right:0;bottom:0;background:var(--card);padding:10px 16px;display:flex;gap:10px;align-items:center;box-shadow:0 -6px 20px rgba(0,0,0,.4)}
-#saved{font-weight:700;color:var(--ac);white-space:nowrap}
-#out textarea{flex:1;min-width:0;height:60px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;font:13px monospace}
-button{background:var(--ac);color:var(--on-ac);border:0;border-radius:8px;padding:12px 16px;font-weight:700;cursor:pointer}
-</style></head><body>
-<h1>Choose the best take · {{TITLE}}</h1>
-<p>Each sentence comes with my favorite marked, chosen for fluency, pauses, energy, pitch expressiveness and how the voice closes. Listen and change any you are not convinced by. If you opened the page from the local link, each selection saves itself; if not, when you finish press "Copy choice" and paste it to me in the chat.</p>
-{{SECTIONS}}
-<div id="out"><span id="saved"></span><textarea id="res" readonly></textarea><button id="cp">Copy choice</button></div>
+{{BASE_STYLES}}
+
+/* Take picker: a carousel per sentence on a phone, a grid on a desktop */
+.takes-swipe-hint {
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ds-text-subtle);
+}
+
+.takes-row {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 2px 2px 10px;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+}
+
+.takes-row .take-card {
+  flex: 0 0 228px;
+  scroll-snap-align: start;
+}
+
+@media (min-width: 720px) {
+  .takes-swipe-hint { display: none; }
+  .takes-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(212px, 1fr));
+    overflow-x: visible;
+    padding: 0;
+    gap: 14px;
+  }
+  .takes-row .take-card { flex: none; }
+}
+
+.take-vid {
+  position: relative;
+  border-radius: var(--ds-radius-md);
+  overflow: hidden;
+  background: var(--ds-video-bg);
+  border: 1px solid var(--ds-border-subtle);
+}
+
+.take-vid video {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: var(--ds-video-bg);
+  aspect-ratio: 9 / 16;
+  object-fit: cover;
+}
+
+.take-play {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--ds-text) 55%, transparent);
+  background: color-mix(in srgb, var(--ds-bg) 82%, transparent);
+  color: var(--ds-text-strong);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform var(--ds-duration-fast) var(--ds-ease-out),
+              background var(--ds-duration-fast) var(--ds-ease-out),
+              border-color var(--ds-duration-fast) var(--ds-ease-out);
+}
+
+.take-play:hover {
+  background: var(--ds-accent);
+  border-color: var(--ds-accent);
+  color: var(--ds-on-accent);
+  transform: scale(1.06);
+}
+
+.take-vid.loaded .take-play,
+.take-vid.loaded .take-dur { display: none; }
+
+.take-dur {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 7px;
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-overlay);
+  border: 1px solid var(--ds-border);
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ds-text-strong);
+  pointer-events: none;
+}
+
+.take-zoom {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: var(--ds-radius-sm);
+  border: 1px solid var(--ds-border-strong);
+  background: var(--ds-overlay);
+  color: var(--ds-text-strong);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background var(--ds-duration-fast) var(--ds-ease-out),
+              border-color var(--ds-duration-fast) var(--ds-ease-out);
+}
+
+.take-zoom:hover {
+  background: var(--ds-surface-4);
+  border-color: var(--ds-accent);
+}
+
+.take-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  flex: 1 1 auto;
+}
+
+.take-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.take-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.42;
+  color: var(--ds-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.take-discarded {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ds-border-subtle);
+  font-size: 13px;
+  color: var(--ds-text-subtle);
+}
+
+.take-discarded summary {
+  cursor: pointer;
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.take-discarded ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+.take-discarded li { margin-bottom: 3px; }
+</style>
+</head>
+<body>
+<header class="pv-topbar">
+  <div class="pv-topbar__inner">
+    <div class="pv-brand">
+      <div class="pv-kicker">
+        <span class="pv-kicker__tag">Choose takes</span>
+        <span>{{SUMMARY}}</span>
+      </div>
+      <h1 class="pv-title">{{TITLE}}</h1>
+    </div>
+    <div class="pv-topbar__right">
+      <div class="pv-seg" role="group" aria-label="Playback speed">
+        <button type="button" class="pv-seg__btn is-active" data-speed="1" aria-pressed="true">1×</button>
+        <button type="button" class="pv-seg__btn" data-speed="1.25" aria-pressed="false">1.25×</button>
+      </div>
+      <div class="save-pill" id="save-top" data-state="idle" role="status" aria-live="polite">
+        <span class="save-pill__icon" aria-hidden="true"><span class="save-pill__dot"></span></span>
+        <span class="save-pill__text">Connecting…</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="pv-error-banner" id="error-banner" role="alert">
+  <div class="pv-error-banner__box">
+    <span id="error-banner-msg">A selection could not be saved on the server.</span>
+    <button type="button" class="pv-btn pv-btn--sm" id="banner-retry">Retry saving</button>
+  </div>
+</div>
+
+<div class="pv-layout">
+  <aside class="pv-rail" aria-label="Sentences">
+    <div class="pv-rail__head">Sentences ({{TOTAL_SENTENCES}})</div>
+    {{NAVIGATION}}
+  </aside>
+
+  <main>
+    <details class="pv-intro">
+      <summary>How to choose the takes</summary>
+      <p>Each sentence comes with my favorite marked, chosen for fluency, pauses, energy, pitch expressiveness and how the voice closes. Listen to two or three and change any you are not convinced by. From the local link each selection saves itself, and the page says "Saved" only once the server confirms it is on disk; if you opened the page as a file, press "Copy choice" when you finish and paste it to me in the chat.</p>
+    </details>
+
+    <nav class="pv-jump-strip" aria-label="Jump to a sentence">
+      {{NAVIGATION}}
+    </nav>
+
+    {{SECTIONS}}
+  </main>
+</div>
+
+<div class="pv-dock" id="dock">
+  <div class="pv-dock__inner">
+    <div class="pv-dock__bar">
+      <div class="pv-dock__status">
+        <div class="save-pill" id="save-dock" data-state="idle" aria-hidden="true">
+          <span class="save-pill__icon"><span class="save-pill__dot"></span></span>
+          <span class="save-pill__text">Connecting…</span>
+        </div>
+        <span class="pv-chip" id="progress-chip">0 / {{TOTAL_SENTENCES}}</span>
+      </div>
+      <div class="pv-dock__actions">
+        <button type="button" class="pv-btn pv-btn--ghost pv-btn--sm pv-dock__toggle" id="dock-toggle" aria-expanded="false">Summary</button>
+        <button type="button" class="pv-btn pv-btn--primary" id="cp">Copy choice</button>
+      </div>
+    </div>
+    <div class="pv-dock__summary">
+      <label class="sr-only" for="res">Your choice</label>
+      <textarea id="res" class="pv-dock__textarea" readonly></textarea>
+    </div>
+  </div>
+</div>
+
+<div class="pv-modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="pv-modal__panel">
+    <div class="pv-modal__head">
+      <h2 class="pv-modal__title" id="modal-title">Enlarged view</h2>
+      <button type="button" class="pv-btn pv-btn--sm" id="modal-close">Close</button>
+    </div>
+    <video id="modal-video" class="pv-modal__video" controls playsinline></video>
+  </div>
+</div>
+
 <script>
-const res = document.getElementById("res");
-function upd() { res.value = [...document.querySelectorAll("section")].map(s => { const c = s.querySelector("input:checked"); return s.dataset.clip + ": " + (c ? c.value : "-"); }).join(" | "); }
-document.addEventListener("change", upd); upd();
-// Served with serve-choice-page.py: each selection is saved automatically in sentences.json and on load what was already chosen is restored
-const live = location.protocol.startsWith("http");
-const notice = document.getElementById("saved");
-if (live) {
-  fetch("/state").then(r => r.json()).then(e => {
-    for (const [clip, take] of Object.entries(e)) {
-      const i = document.querySelector(`input[name="c${clip}"][value="${take}"]`); if (i) i.checked = true;
+(() => {
+  // Texts the script writes on the page
+  const TEXT = {
+    saving: "Saving…",
+    savingClip: (clip, take) => `Saving ${clip} · ${take}…`,
+    saved: take => `Saved · ${take}`,
+    savedClip: (clip, take) => `Saved · ${clip}: ${take}`,
+    errorClip: (clip, reason) => `Could not save ${clip}: ${reason}`,
+    errorPending: (clip, reason) => `Could not save ${clip} (${reason})`,
+    errorShort: "Not saved",
+    networkShort: "Network error",
+    noServer: "no connection with the server",
+    retry: "Retry",
+    ready: "Autosave on",
+    restored: n => `Autosave on (${n} restored)`,
+    stateFailed: "Could not read the saved choices · use \"Copy choice\"",
+    offline: "Local file · use \"Copy choice\"",
+    copied: "Copied ✓",
+    copy: "Copy choice",
+    summary: "Summary",
+    hide: "Hide",
+    enlarged: "Enlarged view"
+  };
+
+  const res = document.getElementById("res");
+  const progressChip = document.getElementById("progress-chip");
+  const saveTop = document.getElementById("save-top");
+  const saveDock = document.getElementById("save-dock");
+  const errorBanner = document.getElementById("error-banner");
+  const errorBannerMsg = document.getElementById("error-banner-msg");
+  const bannerRetry = document.getElementById("banner-retry");
+  const dock = document.getElementById("dock");
+  const dockToggle = document.getElementById("dock-toggle");
+  const cpBtn = document.getElementById("cp");
+  const sections = [...document.querySelectorAll("section[data-clip]")];
+  const live = location.protocol.startsWith("http");
+
+  const ICONS = {
+    idle: '<span class="save-pill__dot"></span>',
+    offline: '<span class="save-pill__dot"></span>',
+    saving: '<span class="pv-spinner"></span>',
+    saved: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+    error: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'
+  };
+
+  let speed = 1;
+  const inflight = new Set();
+  const queued = new Map();
+  const failed = new Map();
+
+  const shown = input => (input && input.dataset.label) || (input && input.value) || "";
+  const inputFor = (clip, value) => document.querySelector(`input[name="c${CSS.escape(clip)}"][value="${CSS.escape(value)}"]`);
+
+  function renderPill(el, state, text, withRetry) {
+    el.dataset.state = state;
+    el.innerHTML = "";
+    const ic = document.createElement("span");
+    ic.className = "save-pill__icon";
+    ic.setAttribute("aria-hidden", "true");
+    ic.innerHTML = ICONS[state] || ICONS.idle;
+    const tx = document.createElement("span");
+    tx.className = "save-pill__text";
+    tx.textContent = text;
+    el.append(ic, tx);
+    if (withRetry) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "save-pill__retry";
+      btn.textContent = TEXT.retry;
+      btn.addEventListener("click", retryFailed);
+      el.append(btn);
     }
-    upd(); notice.textContent = "Your choice saves itself when you select";
-  }).catch(() => {});
+  }
+
+  function setGlobalStatus(state, text, withRetry = false) {
+    renderPill(saveTop, state, text, withRetry);
+    renderPill(saveDock, state, text, false);
+    if (state === "error") {
+      errorBannerMsg.textContent = text;
+      errorBanner.classList.add("is-visible");
+    } else if (failed.size === 0) {
+      errorBanner.classList.remove("is-visible");
+    }
+  }
+
+  function setSectionStatus(clip, state, text) {
+    const sec = document.querySelector(`section[data-clip="${CSS.escape(clip)}"]`);
+    if (!sec) return;
+    const badge = sec.querySelector(".sec-save");
+    if (badge) {
+      badge.dataset.state = state || "";
+      badge.textContent = text || "";
+    }
+    document.querySelectorAll(`.pv-jump__item[data-jump="${CSS.escape(clip)}"]`).forEach(a => {
+      a.classList.toggle("is-changed", state === "saved");
+      a.classList.toggle("is-error", state === "error");
+    });
+  }
+
+  function upd() {
+    let chosen = 0;
+    res.value = sections.map(s => {
+      const c = s.querySelector("input:checked");
+      if (c) chosen++;
+      return `${s.dataset.clip}: ${c ? c.value : "-"}`;
+    }).join(" | ");
+    progressChip.textContent = `${chosen} / ${sections.length}`;
+    document.querySelectorAll(".take-card").forEach(card => {
+      const inp = card.querySelector('input[type="radio"]');
+      card.classList.toggle("is-selected", !!(inp && inp.checked));
+    });
+  }
+
+  // One request per sentence at a time: a click made while one is in flight waits and goes after it, so the last
+  // choice is the one on disk, and "Saved" only shows the server's confirmation of that same choice
+  async function saveChoice(clip, choice) {
+    if (!live) return;
+    const name = shown(inputFor(clip, choice)) || choice;
+    failed.delete(clip);
+    setSectionStatus(clip, "saving", TEXT.saving);
+    setGlobalStatus("saving", TEXT.savingClip(clip, name));
+    if (inflight.has(clip)) { queued.set(clip, choice); return; }
+    inflight.add(clip);
+    let reason = null, network = false;
+    try {
+      const r = await fetch("choose", {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clip, choice })
+      });
+      let data = null;
+      try { data = await r.json(); } catch (_) {}
+      if (!(r.ok && data && data.ok === true && data.choice === choice)) reason = (data && data.error) || `HTTP ${r.status}`;
+    } catch (_) {
+      reason = TEXT.noServer;
+      network = true;
+    }
+    inflight.delete(clip);
+    if (queued.has(clip)) {
+      const next = queued.get(clip);
+      queued.delete(clip);
+      return saveChoice(clip, next);
+    }
+    if (reason === null) {
+      setSectionStatus(clip, "saved", TEXT.saved(name));
+      if (failed.size > 0) {
+        const [fc, ft] = [...failed.entries()][0];
+        setGlobalStatus("error", TEXT.errorPending(fc, ft.reason), true);
+      } else if (inflight.size === 0) {
+        setGlobalStatus("saved", TEXT.savedClip(clip, name));
+      }
+    } else {
+      failed.set(clip, { choice, reason });
+      setSectionStatus(clip, "error", network ? TEXT.networkShort : TEXT.errorShort);
+      setGlobalStatus("error", TEXT.errorClip(clip, reason), true);
+    }
+  }
+
+  function retryFailed() {
+    [...failed.entries()].forEach(([clip, info]) => saveChoice(clip, info.choice));
+  }
+
+  bannerRetry.addEventListener("click", retryFailed);
+
   document.addEventListener("change", e => {
     if (e.target.type !== "radio") return;
-    const clip = e.target.closest("section").dataset.clip;
-    fetch("/choose", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clip, choice: e.target.value }) })
-      .then(r => { notice.textContent = r.ok ? `Saved ${clip}: ${e.target.dataset.label || e.target.value}` : "Could not save"; })
-      .catch(() => { notice.textContent = "Could not save: use \"Copy choice\""; });
+    upd();
+    const sec = e.target.closest("section[data-clip]");
+    if (sec) saveChoice(sec.dataset.clip, e.target.value);
   });
-}
-document.getElementById("cp").onclick = () => { res.select(); navigator.clipboard ? navigator.clipboard.writeText(res.value) : document.execCommand("copy"); };
-// Playing a take pauses the others
-document.addEventListener("play", e => document.querySelectorAll("video").forEach(v => { if (v !== e.target) v.pause(); }), true);
-</script></body></html>
+
+  // A click on the lower part of a card selects its take without touching the video controls
+  document.querySelectorAll(".take-body").forEach(body => {
+    body.addEventListener("click", e => {
+      if (e.target.closest("input, label")) return;
+      const inp = body.querySelector('input[type="radio"]');
+      if (inp && !inp.checked) {
+        inp.checked = true;
+        inp.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
+  });
+
+  // Served by serve-choice-page.py: restore what was already chosen
+  upd();
+  if (live) {
+    fetch("state", { cache: "no-store" })
+      .then(r => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
+      .then(state => {
+        let restored = 0;
+        for (const [clip, choice] of Object.entries(state)) {
+          const i = inputFor(clip, choice);
+          if (i) {
+            i.checked = true;
+            restored++;
+            setSectionStatus(clip, "saved", TEXT.saved(shown(i)));
+          }
+        }
+        upd();
+        setGlobalStatus(restored > 0 ? "saved" : "idle", restored > 0 ? TEXT.restored(restored) : TEXT.ready);
+      })
+      .catch(() => setGlobalStatus("error", TEXT.stateFailed));
+  } else {
+    setGlobalStatus("offline", TEXT.offline);
+  }
+
+  let cpTimer = null;
+  cpBtn.addEventListener("click", async () => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(res.value);
+      } else {
+        res.select();
+        document.execCommand("copy");
+      }
+      cpBtn.textContent = TEXT.copied;
+      clearTimeout(cpTimer);
+      cpTimer = setTimeout(() => { cpBtn.textContent = TEXT.copy; }, 1800);
+    } catch (_) {
+      dock.classList.add("is-expanded");
+      res.select();
+    }
+  });
+
+  dockToggle.addEventListener("click", () => {
+    const open = dock.classList.toggle("is-expanded");
+    dockToggle.setAttribute("aria-expanded", String(open));
+    dockToggle.textContent = open ? TEXT.hide : TEXT.summary;
+  });
+
+  document.querySelectorAll("[data-speed]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      speed = parseFloat(btn.dataset.speed) || 1;
+      document.querySelectorAll("[data-speed]").forEach(b => {
+        const active = b === btn;
+        b.classList.toggle("is-active", active);
+        b.setAttribute("aria-pressed", String(active));
+      });
+      document.querySelectorAll("video").forEach(v => { v.playbackRate = speed; });
+    });
+  });
+
+  // Each card loads its WebP poster when it comes into view and its video only when it is played; playing another take
+  // unloads the previous one, so only one video is in memory and none waits behind the others to load
+  const posters = document.querySelectorAll("video[data-poster]");
+  const setPoster = v => { v.poster = v.dataset.poster; v.removeAttribute("data-poster"); };
+  if ("IntersectionObserver" in window) {
+    const view = new IntersectionObserver(
+      es => es.forEach(e => { if (e.isIntersecting) { setPoster(e.target); view.unobserve(e.target); } }),
+      { rootMargin: "400px 0px" }
+    );
+    posters.forEach(v => view.observe(v));
+  } else {
+    posters.forEach(setPoster);
+  }
+
+  function unload(v) {
+    if (v.id === "modal-video") return;
+    v.pause();
+    v.removeAttribute("src");
+    v.load();
+    v.controls = false;
+    v.parentElement.classList.remove("loaded");
+  }
+
+  function play(v) {
+    document.querySelectorAll("video[src]").forEach(o => { if (o !== v) unload(o); });
+    if (!v.getAttribute("src")) {
+      v.src = v.dataset.src;
+      v.controls = true;
+      v.parentElement.classList.add("loaded");
+    }
+    v.playbackRate = speed;
+    v.play().catch(() => {});
+  }
+
+  document.querySelectorAll(".take-play").forEach(b => b.addEventListener("click", e => {
+    e.preventDefault();
+    e.stopPropagation();
+    play(b.parentElement.querySelector("video"));
+  }));
+
+  document.addEventListener("play", e => {
+    if (e.target.tagName !== "VIDEO") return;
+    document.querySelectorAll("video[src]").forEach(o => { if (o !== e.target) unload(o); });
+    e.target.playbackRate = speed;
+  }, true);
+
+  // Enlarged view
+  const modal = document.getElementById("modal");
+  const modalTitle = document.getElementById("modal-title");
+  const modalVideo = document.getElementById("modal-video");
+  const modalClose = document.getElementById("modal-close");
+
+  function closeModal() {
+    modal.classList.remove("is-open");
+    modalVideo.pause();
+    modalVideo.removeAttribute("src");
+    modalVideo.load();
+  }
+
+  document.querySelectorAll(".take-zoom").forEach(btn => {
+    btn.addEventListener("click", e => {
+      e.preventDefault();
+      e.stopPropagation();
+      const v = btn.closest(".take-card").querySelector("video");
+      document.querySelectorAll("video[src]").forEach(unload);
+      modalTitle.textContent = btn.dataset.title || TEXT.enlarged;
+      modalVideo.src = v.dataset.src;
+      modalVideo.poster = v.poster || v.dataset.poster || "";
+      modalVideo.playbackRate = speed;
+      modal.classList.add("is-open");
+      modalVideo.play().catch(() => {});
+      modalClose.focus();
+    });
+  });
+
+  modalClose.addEventListener("click", closeModal);
+  modal.addEventListener("click", e => { if (e.target === modal) closeModal(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && modal.classList.contains("is-open")) closeModal(); });
+
+  // The index marks the sentence in view
+  if ("IntersectionObserver" in window && sections.length > 0) {
+    const navObs = new IntersectionObserver(entries => {
+      entries.forEach(en => {
+        if (!en.isIntersecting) return;
+        const clip = en.target.dataset.clip;
+        document.querySelectorAll(".pv-jump__item").forEach(a => a.classList.toggle("is-active", a.dataset.jump === clip));
+      });
+    }, { rootMargin: "-15% 0px -70% 0px" });
+    sections.forEach(s => navObs.observe(s));
+  }
+})();
+</script>
+</body>
+</html>

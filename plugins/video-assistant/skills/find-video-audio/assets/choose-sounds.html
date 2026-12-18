@@ -1,52 +1,613 @@
-<!doctype html><html lang="{{LANG}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{HEADING}} · {{TITLE}}</title>
+<!doctype html>
+<html lang="{{L.lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{L.heading}} · {{TITLE}}</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2315171C'/%3E%3Cpolygon points='12,9 24,16 12,23' fill='%234F8CFF'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/_brand/fonts/fonts.css">
 <style>
-/* Neutral tool palette; to give the page the brand's look, replace these variables with the colors of brand-guide/visual-identity.md. */
-:root{--bg:#15171C;--card:#232730;--line:#3B4250;--fg:#F3F1EC;--ac:#4F8CFF;--on-ac:#0E1116}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 -apple-system,system-ui,sans-serif;padding:16px 16px 120px}
-h1{margin:0 0 4px} p{margin:0 0 16px;opacity:.85}
-section{margin:0 0 22px;border-top:1px solid var(--line);padding-top:12px}
-h2{font-size:18px;margin:0 0 4px} h2 b{color:var(--ac);margin-right:8px}
-.use{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0 0 8px;font-size:15px}
-.use dt{font-weight:700;color:var(--ac)}
-.use dd{margin:0}
-.reason{margin:0 0 8px;font-size:15px;opacity:.9}
-.row{display:flex;gap:12px;flex-wrap:wrap}
-.card{flex:0 1 300px;background:var(--card);border-radius:10px;padding:10px;cursor:pointer;border:3px solid transparent}
-.card:has(input:checked){border-color:var(--ac)}
-.card.fav{box-shadow:0 0 0 2px var(--ac) inset}
-.card span{display:block;font-weight:600;margin-bottom:6px}
-.card em{display:inline-block;margin:0 0 6px;background:var(--ac);color:var(--on-ac);font-style:normal;font-weight:700;font-size:13px;padding:2px 8px;border-radius:999px}
-.card small{display:block;opacity:.7;margin-top:6px}
-.signature{font-size:13px;opacity:.75}
-audio{width:100%}
-#out{position:fixed;left:0;right:0;bottom:0;background:var(--card);padding:10px 16px;display:flex;gap:10px;align-items:center;box-shadow:0 -6px 20px rgba(0,0,0,.4)}
-#saved{font-weight:700;color:var(--ac);white-space:nowrap}
-#out textarea{flex:1;min-width:0;height:48px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;font:13px monospace}
-button{background:var(--ac);color:var(--on-ac);border:0;border-radius:8px;padding:12px 16px;font-weight:700;cursor:pointer}
-</style></head><body>
-<h1>{{HEADING}} · {{TITLE}}</h1>
-<p>{{INTRO}}</p>
-{{SECTIONS}}
-<div id="out"><span id="saved"></span><textarea id="res" readonly></textarea><button id="cp">{{COPY}}</button></div>
+{{BASE_STYLES}}
+
+/* Sound picker */
+.sounds-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin-bottom: 16px;
+}
+
+.sound-ctx {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-sunken);
+  border: 1px solid var(--ds-border-subtle);
+}
+
+@media (min-width: 760px) {
+  .sound-ctx {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+}
+
+.sound-ctx__item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.sound-ctx__k {
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ds-accent);
+}
+
+.sound-ctx__v {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.42;
+  color: var(--ds-text);
+  overflow-wrap: anywhere;
+}
+
+.sound-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 680px) {
+  .sound-grid {
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 14px;
+  }
+}
+
+.sound-card {
+  gap: 10px;
+  padding: 14px;
+}
+
+.sound-card__name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ds-text-strong);
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+
+.sound-card__note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.42;
+  color: var(--ds-text-muted);
+}
+
+/* Player drawn with the page's tokens over a real <audio preload="none"> */
+.sfx-player {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-sunken);
+  border: 1px solid var(--ds-border);
+}
+
+.sfx-player.is-playing {
+  border-color: var(--ds-accent-border);
+  background: color-mix(in srgb, var(--ds-accent) 8%, var(--ds-sunken));
+}
+
+.sfx-player.is-error {
+  border-color: var(--ds-danger-border);
+  background: var(--ds-danger-tint);
+}
+
+.sfx-btn {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--ds-border-strong);
+  background: var(--ds-surface-3);
+  color: var(--ds-text-strong);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background var(--ds-duration-fast) var(--ds-ease-out),
+              border-color var(--ds-duration-fast) var(--ds-ease-out),
+              color var(--ds-duration-fast) var(--ds-ease-out);
+}
+
+@media (pointer: coarse) {
+  .sfx-btn { width: 44px; height: 44px; flex-basis: 44px; }
+}
+
+.sfx-btn:hover {
+  border-color: var(--ds-accent);
+  background: var(--ds-surface-4);
+}
+
+.sfx-player.is-playing .sfx-btn--play {
+  background: var(--ds-accent);
+  border-color: var(--ds-accent);
+  color: var(--ds-on-accent);
+}
+
+.sfx-btn--replay {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: var(--ds-radius-sm);
+  background: transparent;
+  border-color: transparent;
+  color: var(--ds-text-muted);
+}
+
+.sfx-btn--replay:hover {
+  background: var(--ds-hover);
+  border-color: var(--ds-border);
+  color: var(--ds-text-strong);
+}
+
+.sfx-track {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sfx-bar {
+  position: relative;
+  height: 10px;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-surface-4);
+  cursor: pointer;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.sfx-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0%;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-accent);
+}
+
+.sfx-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  color: var(--ds-text-subtle);
+}
+
+.sfx-player.is-error .sfx-meta { color: var(--ds-danger); }
+
+.pv-section.is-hidden { display: none; }
+
+.pv-section--signature {
+  border-color: var(--ds-border-subtle);
+  background: linear-gradient(180deg, var(--ds-info-tint) 0%, var(--ds-surface-1) 100%);
+}
+</style>
+</head>
+<body>
+<header class="pv-topbar">
+  <div class="pv-topbar__inner">
+    <div class="pv-brand">
+      <div class="pv-kicker">
+        <span class="pv-kicker__tag">{{L.heading}}</span>
+        <span>{{SUMMARY}}</span>
+      </div>
+      <h1 class="pv-title">{{TITLE}}</h1>
+    </div>
+    <div class="pv-topbar__right">
+      <div class="save-pill" id="save-top" data-state="idle" role="status" aria-live="polite">
+        <span class="save-pill__icon" aria-hidden="true"><span class="save-pill__dot"></span></span>
+        <span class="save-pill__text">{{L.connecting}}</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="pv-error-banner" id="error-banner" role="alert">
+  <div class="pv-error-banner__box">
+    <span id="error-banner-msg">{{L.banner}}</span>
+    <button type="button" class="pv-btn pv-btn--sm" id="banner-retry">{{L.retry_saving}}</button>
+  </div>
+</div>
+
+<div class="pv-layout">
+  <aside class="pv-rail" aria-label="{{L.moments}}">
+    <div class="pv-rail__head">{{L.moments}} ({{TOTAL}})</div>
+    {{NAVIGATION}}
+  </aside>
+
+  <main>
+    <details class="pv-intro">
+      <summary>{{L.intro_title}}</summary>
+      <p>{{L.intro}}</p>
+    </details>
+
+    <div class="sounds-toolbar">
+      <div class="pv-seg" role="group" aria-label="{{L.filter}}">
+        <button type="button" class="pv-seg__btn is-active" data-filter="all" aria-pressed="true"><span class="pv-seg__dot"></span>{{L.filter_all}} ({{TOTAL}})</button>
+        <button type="button" class="pv-seg__btn" data-filter="choose" aria-pressed="false"><span class="pv-seg__dot"></span>{{L.filter_choose}} ({{TOTAL_CHOOSE}})</button>
+        <button type="button" class="pv-seg__btn" data-filter="signature" aria-pressed="false"><span class="pv-seg__dot"></span>{{L.filter_signature}} ({{TOTAL_SIGNATURE}})</button>
+      </div>
+    </div>
+
+    <nav class="pv-jump-strip" aria-label="{{L.jump}}">
+      {{NAVIGATION}}
+    </nav>
+
+    {{SECTIONS}}
+  </main>
+</div>
+
+<div class="pv-dock" id="dock">
+  <div class="pv-dock__inner">
+    <div class="pv-dock__bar">
+      <div class="pv-dock__status">
+        <div class="save-pill" id="save-dock" data-state="idle" aria-hidden="true">
+          <span class="save-pill__icon"><span class="save-pill__dot"></span></span>
+          <span class="save-pill__text">{{L.connecting}}</span>
+        </div>
+        <span class="pv-chip" id="progress-chip">0 / {{TOTAL}}</span>
+      </div>
+      <div class="pv-dock__actions">
+        <button type="button" class="pv-btn pv-btn--ghost pv-btn--sm pv-dock__toggle" id="dock-toggle" aria-expanded="false">{{L.summary_toggle}}</button>
+        <button type="button" class="pv-btn pv-btn--primary" id="cp">{{L.copy}}</button>
+      </div>
+    </div>
+    <div class="pv-dock__summary">
+      <label class="sr-only" for="res">{{L.your_choice}}</label>
+      <textarea id="res" class="pv-dock__textarea" readonly></textarea>
+    </div>
+  </div>
+</div>
+
 <script>
-// Interface texts come from the LABELS block of scripts/choose-sounds.py (or the piece's labels.json).
-const L = {{LABELS_JSON}};
-const res = document.getElementById("res"), notice = document.getElementById("saved");
-function upd() { res.value = [...document.querySelectorAll("section")].map(s => { const c = s.querySelector("input:checked"); return s.dataset.clip + ": " + (c ? c.value : "-"); }).join(" | "); }
-document.addEventListener("change", upd); upd();
-document.getElementById("cp").onclick = () => { res.select(); navigator.clipboard ? navigator.clipboard.writeText(res.value) : document.execCommand("copy"); };
-document.addEventListener("play", e => document.querySelectorAll("audio").forEach(a => { if (a !== e.target) a.pause(); }), true);
-if (location.protocol.startsWith("http")) {
-  fetch("/state").then(r => r.json()).then(e => {
-    for (const [clip, v] of Object.entries(e)) { const i = [...document.querySelectorAll("section")].find(s => s.dataset.clip === clip)?.querySelector(`input[value="${CSS.escape(v)}"]`); if (i) i.checked = true; }
-    upd(); notice.textContent = L.autosave;
-  }).catch(() => {});
+(() => {
+  // Interface texts come from the LABELS block of scripts/choose-sounds.py (or the piece's labels.json)
+  const L = {{LABELS_JSON}};
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (m, k) => (k in values ? values[k] : m));
+
+  const res = document.getElementById("res");
+  const progressChip = document.getElementById("progress-chip");
+  const saveTop = document.getElementById("save-top");
+  const saveDock = document.getElementById("save-dock");
+  const errorBanner = document.getElementById("error-banner");
+  const errorBannerMsg = document.getElementById("error-banner-msg");
+  const bannerRetry = document.getElementById("banner-retry");
+  const dock = document.getElementById("dock");
+  const dockToggle = document.getElementById("dock-toggle");
+  const cpBtn = document.getElementById("cp");
+  const sections = [...document.querySelectorAll("section[data-clip]")];
+  const live = location.protocol.startsWith("http");
+
+  const ICONS = {
+    idle: '<span class="save-pill__dot"></span>',
+    offline: '<span class="save-pill__dot"></span>',
+    saving: '<span class="pv-spinner"></span>',
+    saved: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+    error: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
+    play: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
+    pause: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>'
+  };
+
+  const inflight = new Set();
+  const queued = new Map();
+  const failed = new Map();
+
+  function renderPill(el, state, text, withRetry) {
+    el.dataset.state = state;
+    el.innerHTML = "";
+    const ic = document.createElement("span");
+    ic.className = "save-pill__icon";
+    ic.setAttribute("aria-hidden", "true");
+    ic.innerHTML = ICONS[state] || ICONS.idle;
+    const tx = document.createElement("span");
+    tx.className = "save-pill__text";
+    tx.textContent = text;
+    el.append(ic, tx);
+    if (withRetry) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "save-pill__retry";
+      btn.textContent = L.retry;
+      btn.addEventListener("click", retryFailed);
+      el.append(btn);
+    }
+  }
+
+  function setGlobalStatus(state, text, withRetry = false) {
+    renderPill(saveTop, state, text, withRetry);
+    renderPill(saveDock, state, text, false);
+    if (state === "error") {
+      errorBannerMsg.textContent = text;
+      errorBanner.classList.add("is-visible");
+    } else if (failed.size === 0) {
+      errorBanner.classList.remove("is-visible");
+    }
+  }
+
+  function setSectionStatus(clip, state, text) {
+    const sec = document.querySelector(`section[data-clip="${CSS.escape(clip)}"]`);
+    if (!sec) return;
+    const badge = sec.querySelector(".sec-save");
+    if (badge) {
+      badge.dataset.state = state || "";
+      badge.textContent = text || "";
+    }
+    document.querySelectorAll(`.pv-jump__item[data-jump="${CSS.escape(clip)}"]`).forEach(a => {
+      a.classList.toggle("is-changed", state === "saved");
+      a.classList.toggle("is-error", state === "error");
+    });
+  }
+
+  function upd() {
+    let chosen = 0;
+    res.value = sections.map(s => {
+      const c = s.querySelector("input:checked");
+      if (c) chosen++;
+      return `${s.dataset.clip}: ${c ? c.value : "-"}`;
+    }).join(" | ");
+    progressChip.textContent = `${chosen} / ${sections.length}`;
+    document.querySelectorAll(".sound-card").forEach(card => {
+      const inp = card.querySelector('input[type="radio"]');
+      card.classList.toggle("is-selected", !!(inp && inp.checked));
+    });
+  }
+
+  // One request per moment at a time: a click made while one is in flight waits and goes after it, so the last choice
+  // is the one on disk, and "Saved" only shows the server's confirmation of that same choice
+  async function saveChoice(clip, choice) {
+    if (!live) return;
+    failed.delete(clip);
+    setSectionStatus(clip, "saving", L.saving);
+    setGlobalStatus("saving", fill(L.saving_clip, { clip }));
+    if (inflight.has(clip)) { queued.set(clip, choice); return; }
+    inflight.add(clip);
+    let reason = null, network = false;
+    try {
+      const r = await fetch("choose", {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clip, choice })
+      });
+      let data = null;
+      try { data = await r.json(); } catch (_) {}
+      if (!(r.ok && data && data.ok === true && data.choice === choice)) reason = (data && data.error) || `HTTP ${r.status}`;
+    } catch (_) {
+      reason = L.no_server;
+      network = true;
+    }
+    inflight.delete(clip);
+    if (queued.has(clip)) {
+      const next = queued.get(clip);
+      queued.delete(clip);
+      return saveChoice(clip, next);
+    }
+    if (reason === null) {
+      setSectionStatus(clip, "saved", L.saved);
+      if (failed.size > 0) {
+        const [fc, ft] = [...failed.entries()][0];
+        setGlobalStatus("error", fill(L.error_pending, { clip: fc, reason: ft.reason }), true);
+      } else if (inflight.size === 0) {
+        setGlobalStatus("saved", fill(L.saved_clip, { clip, choice }));
+      }
+    } else {
+      failed.set(clip, { choice, reason });
+      setSectionStatus(clip, "error", network ? L.network_error : L.not_saved);
+      setGlobalStatus("error", fill(L.error_clip, { clip, reason }), true);
+    }
+  }
+
+  function retryFailed() {
+    [...failed.entries()].forEach(([clip, info]) => saveChoice(clip, info.choice));
+  }
+
+  bannerRetry.addEventListener("click", retryFailed);
+
   document.addEventListener("change", e => {
     if (e.target.type !== "radio") return;
-    const clip = e.target.closest("section").dataset.clip;
-    fetch("/choose", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clip, choice: e.target.value }) })
-      .then(r => { notice.textContent = r.ok ? `${L.saved} ${clip}: ${e.target.value}` : L.not_saved; })
-      .catch(() => { notice.textContent = L.not_saved_copy; });
+    upd();
+    const sec = e.target.closest("section[data-clip]");
+    if (sec) saveChoice(sec.dataset.clip, e.target.value);
   });
-}
-</script></body></html>
+
+  // A click on the card outside the player selects its option
+  document.querySelectorAll(".sound-card").forEach(card => {
+    card.addEventListener("click", e => {
+      if (e.target.closest(".sfx-player, input, label")) return;
+      const inp = card.querySelector('input[type="radio"]');
+      if (inp && !inp.checked) {
+        inp.checked = true;
+        inp.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
+  });
+
+  // Served by serve-choice-page.py: restore what was already chosen
+  upd();
+  if (live) {
+    fetch("state", { cache: "no-store" })
+      .then(r => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
+      .then(state => {
+        let restored = 0;
+        for (const [clip, v] of Object.entries(state)) {
+          const i = document.querySelector(`input[name="c${CSS.escape(clip)}"][value="${CSS.escape(v)}"]`);
+          if (i) {
+            i.checked = true;
+            restored++;
+            setSectionStatus(clip, "saved", L.saved);
+          }
+        }
+        upd();
+        setGlobalStatus(restored > 0 ? "saved" : "idle", restored > 0 ? fill(L.restored, { count: restored }) : L.autosave);
+      })
+      .catch(() => setGlobalStatus("error", L.not_saved_copy));
+  } else {
+    setGlobalStatus("offline", L.offline);
+  }
+
+  // Filter: all, to choose, signature
+  document.querySelectorAll("[data-filter]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const mode = btn.dataset.filter;
+      document.querySelectorAll("[data-filter]").forEach(b => {
+        const on = b === btn;
+        b.classList.toggle("is-active", on);
+        b.setAttribute("aria-pressed", String(on));
+      });
+      sections.forEach(s => {
+        const sig = s.dataset.signature === "true";
+        s.classList.toggle("is-hidden", !(mode === "all" || (mode === "signature" && sig) || (mode === "choose" && !sig)));
+      });
+    });
+  });
+
+  // Players over real <audio> elements
+  function fmtTime(sec) {
+    if (!Number.isFinite(sec) || sec < 0) return "0:00";
+    if (sec < 10) return `${sec.toFixed(1)} s`;
+    return `${Math.floor(sec / 60)}:${Math.floor(sec % 60).toString().padStart(2, "0")}`;
+  }
+
+  const audios = [...document.querySelectorAll(".sfx-player audio")];
+
+  document.querySelectorAll(".sfx-player").forEach(box => {
+    const audio = box.querySelector("audio");
+    const playBtn = box.querySelector(".sfx-btn--play");
+    const replayBtn = box.querySelector(".sfx-btn--replay");
+    const bar = box.querySelector(".sfx-bar");
+    const fillEl = box.querySelector(".sfx-fill");
+    const curEl = box.querySelector(".sfx-cur");
+    const durEl = box.querySelector(".sfx-dur");
+    const playLabel = playBtn.getAttribute("aria-label");
+
+    function progress() {
+      const d = audio.duration;
+      const c = audio.currentTime || 0;
+      curEl.textContent = fmtTime(c);
+      if (Number.isFinite(d) && d > 0) {
+        durEl.textContent = fmtTime(d);
+        fillEl.style.width = `${Math.min(100, (c / d) * 100)}%`;
+      }
+    }
+
+    const stopOthers = () => audios.forEach(a => { if (a !== audio && !a.paused) a.pause(); });
+    const failPlay = () => { box.classList.add("is-error"); durEl.textContent = L.play_error; };
+
+    playBtn.addEventListener("click", e => {
+      e.stopPropagation();
+      box.classList.remove("is-error");
+      if (audio.paused) {
+        stopOthers();
+        if (audio.ended || (Number.isFinite(audio.duration) && audio.currentTime >= audio.duration - 0.02)) audio.currentTime = 0;
+        audio.play().catch(failPlay);
+      } else {
+        audio.pause();
+      }
+    });
+
+    replayBtn.addEventListener("click", e => {
+      e.stopPropagation();
+      box.classList.remove("is-error");
+      stopOthers();
+      audio.currentTime = 0;
+      audio.play().catch(failPlay);
+    });
+
+    bar.addEventListener("click", e => {
+      e.stopPropagation();
+      if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
+      const rect = bar.getBoundingClientRect();
+      audio.currentTime = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)) * audio.duration;
+      progress();
+    });
+
+    audio.addEventListener("loadedmetadata", progress);
+    audio.addEventListener("timeupdate", progress);
+    audio.addEventListener("play", () => {
+      stopOthers();
+      box.classList.add("is-playing");
+      playBtn.innerHTML = ICONS.pause;
+      playBtn.setAttribute("aria-label", L.pause);
+    });
+    const stopped = () => {
+      box.classList.remove("is-playing");
+      playBtn.innerHTML = ICONS.play;
+      playBtn.setAttribute("aria-label", playLabel);
+    };
+    audio.addEventListener("pause", stopped);
+    audio.addEventListener("ended", () => { stopped(); fillEl.style.width = "100%"; });
+    audio.addEventListener("error", () => {
+      box.classList.remove("is-playing");
+      box.classList.add("is-error");
+      durEl.textContent = L.load_error;
+    });
+  });
+
+  let cpTimer = null;
+  cpBtn.addEventListener("click", async () => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(res.value);
+      } else {
+        res.select();
+        document.execCommand("copy");
+      }
+      cpBtn.textContent = L.copied;
+      clearTimeout(cpTimer);
+      cpTimer = setTimeout(() => { cpBtn.textContent = L.copy; }, 1800);
+    } catch (_) {
+      dock.classList.add("is-expanded");
+      res.select();
+    }
+  });
+
+  dockToggle.addEventListener("click", () => {
+    const open = dock.classList.toggle("is-expanded");
+    dockToggle.setAttribute("aria-expanded", String(open));
+    dockToggle.textContent = open ? L.hide : L.summary_toggle;
+  });
+
+  // The index marks the moment in view
+  if ("IntersectionObserver" in window && sections.length > 0) {
+    const navObs = new IntersectionObserver(entries => {
+      entries.forEach(en => {
+        if (!en.isIntersecting) return;
+        const clip = en.target.dataset.clip;
+        document.querySelectorAll(".pv-jump__item").forEach(a => a.classList.toggle("is-active", a.dataset.jump === clip));
+      });
+    }, { rootMargin: "-15% 0px -70% 0px" });
+    sections.forEach(s => navObs.observe(s));
+  }
+})();
+</script>
+</body>
+</html>

@@ -130,6 +130,10 @@ fi
 
 if have cwebp; then report cwebp ok "cwebp" ""; else report cwebp missing "cwebp" "$(pkg webp webp)"; fi
 
+# The sounds and b-roll pages take their styles from analyze-video and are served by its server
+if [ -f "$skills_dir/analyze-video/assets/preview-base.css" ]; then report pages ok "analyze-video (page styles)" ""
+else report pages missing "analyze-video (page styles)" "install the analyze-video skill next to the other skills"; fi
+
 # Keys and accounts, read from environment variables
 if [ -n "${BUFFER_API_KEY:-}" ]; then report buffer ok "BUFFER_API_KEY" "set"
 else report buffer missing "BUFFER_API_KEY" "a Buffer account; create a key at https://publish.buffer.com/settings/api and export it"; fi
@@ -149,8 +153,8 @@ else report freesound missing "FREESOUND_API_KEY" "a Freesound account; request 
 rules="analyze-video|ffmpeg x264 python uv chrome|
 buffer-api|node18 buffer|ffmpeg tz media
 design-reel-cover|ffmpeg python chrome|uv cwebp
-edit-short-video|ffmpeg x264 vp9 heaac python uv node22 hyperframes|cwebp
-find-video-audio|ffmpeg python numpy curl|uv freesound
+edit-short-video|ffmpeg x264 vp9 heaac python uv node22 hyperframes|cwebp pages
+find-video-audio|ffmpeg python numpy curl pages|uv freesound
 generate-ai-images|codex python pillow|uv ffmpeg
 recommend-video-hook||
 research-content-topic||
