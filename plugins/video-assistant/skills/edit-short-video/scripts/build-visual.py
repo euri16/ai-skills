@@ -5,6 +5,7 @@ import json
 import math
 import re
 import shutil
+import subprocess
 from pathlib import Path
 
 from edit_workspace import workspace
@@ -15,6 +16,10 @@ OVERLAP = {"behind": 15, "side": 21, "object": 21}
 
 def seconds(frames):
     return f"{frames / 30:.6f}"
+
+
+def highlight(text):
+    return re.sub(r"\*([^*]+)\*", r"<em>\1</em>", escape(text))
 
 
 def timing(scenes, cut):
@@ -28,7 +33,7 @@ def timing(scenes, cut):
         return [0] + [max(0, round((words[i]["t0"] - .3) * 30)) for i in indexes[1:]] + [round(cut["duration"] * 30)]
     frames = [0]
     for i, scene in enumerate(scenes):
-        text = scene["text"]
+        text = " ".join(str(scene[k]) for k in ("kicker", "pill", "text", "support", "note", "payoff") if scene.get(k))
         words = re.findall(r"\w+(?:['’-]\w+)*", text)
         read = max(.5 + .25 * len(words), len(text) / 22)
         length = read + (.45 if i else 0) + (.8 if i == len(scenes)-1 else 0) + scene.get("visual", 0)
@@ -74,14 +79,44 @@ def build(spec, out):
                      f'data-visual-seconds="{float(scene.get("visual", 0))}" data-transition="{mode}"{word}>'
                      '<div class="stage">')
         times = " ".join(str(float(t)) for t in scene.get("times", []))
+        for label in ("kicker", "pill"):
+            if scene.get(label):
+                parts.append(f'<div class="{label} read">{escape(scene[label])}</div>')
         title = escape(scene["text"])
         if scene.get("emphasis"):
             phrase = escape(scene["emphasis"])
             title = title.replace(phrase, f"<em>{phrase}</em>", 1)
         parts.append(f'<h1 class="headline read words" data-times="{times}">{title}</h1>')
-        if scene.get("image"):
-            src = media(scene["image"], "images", f"s{i+1}")
-            parts.append(f'<div id="s{i+1}-lead" class="shot lead"><div class="shot-in"><img src="{src}"></div></div>')
+        for label in ("support", "note", "payoff"):
+            if scene.get(label):
+                parts.append(f'<div class="{label} read">{highlight(scene[label])}</div>')
+        kind = scene.get("kind", "image" if scene.get("image") else None)
+        lead = f'id="s{i+1}-lead" data-act="{float(scene.get("act", .6))}"'
+        if kind in ("image", "window", "video"):
+            if kind == "video":
+                src = media(scene["video"], "video", f"s{i+1}")
+                content = (f'<video id="broll-{i}" src="{src}" muted playsinline data-has-audio="false" '
+                           f'data-volume="0" data-track-index="{6+i%2}" data-start="{seconds(start)}" '
+                           f'data-duration="{seconds(end-start+overlap)}"></video>')
+            else:
+                src = media(scene["image"], "images", f"s{i+1}")
+                content = f'<img src="{src}">'
+            bar = ('<div class="bar"><i></i><i></i><i></i><span>' + escape(scene.get("label", "")) +
+                   '</span></div>') if kind == "window" else ""
+            style = "win" if bar else "media"
+            parts.append(f'<div {lead} class="shot lead {style}">{bar}<div class="shot-in">{content}</div></div>')
+        elif kind == "lock":
+            parts.append(f'<div {lead} class="lead lock" data-kind="lock"><i></i><b></b></div>')
+        elif kind in ("calendar", "count"):
+            value = int(scene["day" if kind == "calendar" else "to"])
+            style = "calendar" if kind == "calendar" else "figure"
+            parts.append(f'<div {lead} class="lead {style}" data-kind="{kind}" data-from="{int(scene.get("from", 1))}" '
+                         f'data-to="{value}"><span>{escape(scene.get("month", ""))}</span><div class="num">{value}</div></div>')
+        elif kind == "icon":
+            src = media(scene["icon"], "images", f"s{i+1}")
+            parts.append(f'<div {lead} class="lead icon" data-kind="icon" style="mask-image:url(&quot;{src}&quot;)"></div>')
+        elif kind:
+            raise ValueError(f"Unknown scene kind {kind}")
         parts.append('</div></div>')
     if cut:
         if not (out / "voice.wav").is_file():
@@ -89,18 +124,26 @@ def build(spec, out):
         parts.append(f'<audio id="voice" src="voice.wav" data-start="0" data-duration="{total}" data-track-index="1" data-volume="1"></audio>')
         for i, cap in enumerate(spec["captions"]):
             parts.append(f'<div id="cap-{i}" class="cap clip" data-start="{float(cap["start"])}" '
-                         f'data-duration="{float(cap["duration"])}" data-track-index="4">{escape(cap["text"])}</div>')
+                         f'data-duration="{float(cap["duration"])}" data-track-index="4">{highlight(cap["text"])}</div>')
     elif not spec.get("music"):
         raise ValueError("A video without narration needs a music bed")
     if spec.get("music"):
-        src = media(spec["music"], "music", "bed")
-        parts.append(f'<audio id="music" src="{src}" data-start="0" data-duration="{total}" data-track-index="10" data-volume="{float(spec.get("volume", .2))}"></audio>')
+        src = "assets/music/bed.wav"
+        (assets / "music").mkdir(exist_ok=True)
+        fade = min(float(total) / 2, 3 if spec.get("loop") else 1.2)
+        target = float(spec.get("lufs", -34 if cut else -17))
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-stream_loop", "-1", "-t", total,
+                        "-i", str(workspace.ROOT / spec["music"]), "-af",
+                        f"loudnorm=I={target}:TP=-3:LRA=11,afade=in:d=0.3,afade=out:st={float(total)-fade}:d={fade}",
+                        "-ar", "48000", "-ac", "2", str(out / src)], check=True)
+        parts.append(f'<audio id="music" src="{src}" data-start="0" data-duration="{total}" data-track-index="10" data-volume="{float(spec.get("volume", 1))}"></audio>')
     for i, cue in enumerate(spec.get("sounds", [])):
         if not 1 <= cue["scene"] <= len(scenes):
             raise ValueError("Sound scene numbers start at 1 and must exist")
         src = media(cue["file"], "sfx", f"cue-{i}")
         start = max(0, starts[cue["scene"]-1] / 30 + cue.get("offset", 0))
-        parts.append(f'<audio id="sfx-{i}" src="{src}" data-start="{start}" data-duration="{float(cue["duration"])}" '
+        prefix = "s-cut" if cue.get("cut", cue.get("offset", 0) == 0) else "sfx"
+        parts.append(f'<audio id="{prefix}-{i}" src="{src}" data-start="{start}" data-duration="{float(cue["duration"])}" '
                      f'data-track-index="{11+i}" data-volume="{float(cue.get("volume", 1))}"></audio>')
 
     page = (TEMPLATE / "index.html").read_text()

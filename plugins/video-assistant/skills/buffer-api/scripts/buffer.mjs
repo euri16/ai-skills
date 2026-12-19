@@ -8,12 +8,12 @@
 // Environment:
 //   BUFFER_API_KEY            Buffer personal API key (required for any API call).
 //   Media store for local files (Buffer only takes public URLs), one of the two:
-//   BUFFER_R2_BUCKET          Cloudflare R2 bucket, uploaded to with `wrangler` (its `wrangler login`, or
-//   BUFFER_R2_PUBLIC_URL      CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID), and the bucket's public base URL.
+//   BUFFER_R2_BUCKET          R2 bucket. Use curl with CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID,
+//   BUFFER_R2_PUBLIC_URL      or wrangler login. Set the public base URL for either method.
 //   BUFFER_R2_PREFIX          optional key prefix inside the bucket (default: buffer/).
 //   BLOB_READ_WRITE_TOKEN     Vercel Blob read/write token, used with the `vercel` CLI.
 //   BUFFER_MEDIA              optional: r2 or vercel forces a store; by default R2 when the two R2 variables are set
-//                             and wrangler is installed, otherwise Vercel Blob.
+//                             and credentials or wrangler are available, otherwise Vercel Blob.
 //   BUFFER_TIMEZONE          IANA zone of "YYYY-MM-DD HH:MM" times when --tz is not given. Scheduling with
 //                             --at needs one of the two; reads fall back to the machine's zone for display.
 //   BUFFER_SECONDARY_TIMEZONE optional second IANA zone shown next to the local time in plans.
@@ -175,9 +175,7 @@ const utf16 = (s) => String(s || '').length;
 const igLength = (s) => utf16(s) + (String(s || '').match(/\n/g) || []).length; // on Instagram each line break counts 2
 
 // ---------- media: Cloudflare R2 or Vercel Blob ----------
-// Buffer only takes public URLs. R2 is used when BUFFER_R2_BUCKET and BUFFER_R2_PUBLIC_URL are set and wrangler is
-// installed (it authenticates with `wrangler login` or CLOUDFLARE_API_TOKEN); otherwise Vercel Blob with
-// BLOB_READ_WRITE_TOKEN and the vercel CLI. BUFFER_MEDIA=r2|vercel forces one.
+// Buffer downloads local media through a public URL.
 const slash = (s) => (s && !s.endsWith('/') ? `${s}/` : s);
 const R2 = {
   bucket: (process.env.BUFFER_R2_BUCKET || '').trim(),
@@ -186,11 +184,31 @@ const R2 = {
 };
 // R2 serves the content type recorded at upload; without it a file goes out as application/octet-stream.
 const MIME = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif', '.mp4': 'video/mp4', '.m4v': 'video/x-m4v', '.mov': 'video/quicktime' };
+const r2Account = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
+const r2Token = process.env.CLOUDFLARE_API_TOKEN?.trim();
+const useApi = r2Account && r2Token;
+
+function r2Api(method, bucket, key, file) {
+  if (!/^[\w.-]+$/.test(r2Token)) throw new CliError('Invalid Cloudflare token format', 1);
+  const object = key.split('/').map(encodeURIComponent).join('/');
+  const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(r2Account)}/r2/buckets/${encodeURIComponent(bucket)}/objects/${object}`;
+  const args = ['-q', '-sS', '-K', '-', '-X', method, '-H', 'Expect:', '-o', '/dev/null', '-w', '%{http_code}'];
+  if (file) args.push('-H', `Content-Type: ${MIME[path.extname(file).toLowerCase()] || 'application/octet-stream'}`, '--upload-file', path.resolve(file));
+  const r = spawnSync('curl', [...args, url], { input: `header = "Authorization: Bearer ${r2Token}"\n`, encoding: 'utf8' });
+  if (r.status !== 0 || !(/^2\d\d$/.test(r.stdout) || (method === 'DELETE' && r.stdout === '404')))
+    throw new CliError(`R2 ${method} failed (HTTP ${r.stdout || 'unavailable'})`, 1);
+}
+
+function checkPublic(url, size) {
+  const r = spawnSync('curl', ['-q', '-sSI', '--max-time', '30', '-o', '/dev/null', '-w', '%{http_code}:%header{content-length}', '--', url], { encoding: 'utf8' });
+  if (r.status !== 0 || r.stdout !== `200:${size}`) throw new CliError(`Public URL ${url} failed verification (expected HTTP 200 and ${size} bytes)`, 1);
+}
+
 const hasWrangler = () => !spawnSync('wrangler', ['--version'], { encoding: 'utf8' }).error;
 function mediaStore() {
   const forced = (process.env.BUFFER_MEDIA || '').trim().toLowerCase();
   if (forced && !['r2', 'vercel'].includes(forced)) fail(`BUFFER_MEDIA must be r2 or vercel, not "${forced}"`);
-  const store = forced || (R2.bucket && R2.publicUrl && hasWrangler() ? 'r2' : 'vercel');
+  const store = forced || (R2.bucket && R2.publicUrl && (useApi || hasWrangler()) ? 'r2' : 'vercel');
   if (store === 'r2' && !(R2.bucket && R2.publicUrl)) fail('uploading to R2 needs BUFFER_R2_BUCKET and BUFFER_R2_PUBLIC_URL (see Prerequisites in SKILL.md)');
   return store;
 }
@@ -201,7 +219,7 @@ function wrangler(args) {
 }
 function blobToken() {
   const t = (process.env.BLOB_READ_WRITE_TOKEN || '').trim();
-  if (!t) fail('no media store for local files: set BUFFER_R2_BUCKET and BUFFER_R2_PUBLIC_URL (Cloudflare R2, with wrangler) or BLOB_READ_WRITE_TOKEN (Vercel Blob, with the vercel CLI). Use --url with an already public URL to skip uploads', 2);
+  if (!t) fail('no media store for local files: set BUFFER_R2_BUCKET and BUFFER_R2_PUBLIC_URL (Cloudflare R2, with curl or wrangler) or BLOB_READ_WRITE_TOKEN (Vercel Blob, with the vercel CLI). Use --url with an already public URL to skip uploads', 2);
   return t;
 }
 function vercel(args) {
@@ -223,8 +241,11 @@ export function blobPut(file) {
   let entry;
   if (mediaStore() === 'r2') {
     const key = R2.prefix + name;
-    const r = wrangler(['r2', 'object', 'put', `${R2.bucket}/${key}`, '--file', path.resolve(file), '--content-type', MIME[ext] || 'application/octet-stream', '--remote']);
-    if (r.status !== 0) throw new CliError(`wrangler r2 object put failed: ${redact(String(r.stderr || r.stdout)).slice(0, 300)}`, 1);
+    if (useApi) r2Api('PUT', R2.bucket, key, file);
+    else {
+      const r = wrangler(['r2', 'object', 'put', `${R2.bucket}/${key}`, '--file', path.resolve(file), '--content-type', MIME[ext] || 'application/octet-stream', '--remote']);
+      if (r.status !== 0) throw new CliError(`wrangler r2 object put failed: ${redact(String(r.stderr || r.stdout)).slice(0, 300)}`, 1);
+    }
     entry = { url: R2.publicUrl + key, store: 'r2', bucket: R2.bucket, key };
   } else {
     blobToken();
@@ -233,6 +254,12 @@ export function blobPut(file) {
     const m = /(https:\/\/[^\s]+\.blob\.vercel-storage\.com\/[^\s]+)/.exec((r.stdout || '') + (r.stderr || ''));
     if (r.status !== 0 || !m) throw new CliError(`vercel blob put failed: ${redact(String(r.stderr || r.stdout)).slice(0, 300)}`, 1);
     entry = { url: m[1], store: 'vercel' };
+  }
+  try { checkPublic(entry.url, fs.statSync(file).size); }
+  catch (error) {
+    try { blobDel(entry.url); }
+    catch (cleanup) { throw new CliError(`${error.message}. Cleanup failed: ${cleanup.message}`, 1); }
+    throw error;
   }
   registry((reg) => { reg.blobs.push({ ...entry, file: relFile, sig, uploadedAt: new Date().toISOString(), postIds: [] }); });
   return entry.url;
@@ -243,8 +270,11 @@ export function blobDel(url) {
   const b = registry().blobs.find(x => x.url === url) || {};
   const r2 = b.store === 'r2' ? { bucket: b.bucket, key: b.key } : !b.store && R2.publicUrl && url.startsWith(R2.publicUrl) ? { bucket: R2.bucket, key: url.slice(R2.publicUrl.length) } : null;
   if (r2) {
-    const r = wrangler(['r2', 'object', 'delete', `${r2.bucket}/${r2.key}`, '--remote']);
-    if (r.status !== 0 && !/not found|does not exist/i.test((r.stderr || '') + (r.stdout || ''))) throw new CliError(`wrangler r2 object delete failed: ${redact(String(r.stderr || r.stdout)).slice(0, 200)}`, 1);
+    if (useApi) r2Api('DELETE', r2.bucket, r2.key);
+    else {
+      const r = wrangler(['r2', 'object', 'delete', `${r2.bucket}/${r2.key}`, '--remote']);
+      if (r.status !== 0 && !/not found|does not exist/i.test((r.stderr || '') + (r.stdout || ''))) throw new CliError(`wrangler r2 object delete failed: ${redact(String(r.stderr || r.stdout)).slice(0, 200)}`, 1);
+    }
   } else {
     const r = vercel(['blob', 'del', url]);
     if (r.status !== 0 && !/not found/i.test(r.stderr || '')) throw new CliError(`vercel blob del failed: ${redact(String(r.stderr)).slice(0, 200)}`, 1);
@@ -586,7 +616,7 @@ const HELP = `buffer: Buffer API CLI (see SKILL.md)
   raw 'query{…}' [--vars '{…}']
 
 Environment: BUFFER_API_KEY (required for API calls); to upload local media, BUFFER_R2_BUCKET and
-  BUFFER_R2_PUBLIC_URL (Cloudflare R2 with wrangler; BUFFER_R2_PREFIX, default buffer/) or BLOB_READ_WRITE_TOKEN
+  BUFFER_R2_PUBLIC_URL (Cloudflare R2 via curl or wrangler; BUFFER_R2_PREFIX, default buffer/) or BLOB_READ_WRITE_TOKEN
   (Vercel Blob with the vercel CLI), BUFFER_MEDIA=r2|vercel to force one;
   BUFFER_TIMEZONE (zone of --at when --tz is absent), BUFFER_SECONDARY_TIMEZONE (optional),
   BUFFER_QUEUE_LIMIT (optional: scheduled posts per channel the plan allows, for warnings),

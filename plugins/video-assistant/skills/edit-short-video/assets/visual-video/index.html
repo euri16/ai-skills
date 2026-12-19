@@ -53,7 +53,15 @@ body{font-family:var(--font-text),Helvetica,Arial,sans-serif;color:var(--text)}
 .row b{position:relative;font-weight:500}
 .shot{position:relative;overflow:hidden}                       /* a real screenshot, already cropped to what matters */
 .shot-in{position:relative;transform-origin:0 0}
-.shot-in img{display:block;width:100%}
+.media{width:100%}
+.cap em,.support em,.payoff em{color:var(--accent);font-style:normal}
+.icon{width:300px;height:300px;background:var(--accent);mask:center/contain no-repeat}
+.lock{position:relative;width:260px;height:300px;color:var(--accent)}
+.lock i{position:absolute;left:40px;width:180px;height:180px;border:28px solid;border-radius:90px 90px 0 0}
+.lock b{position:absolute;inset:130px 0 0;background:currentColor;border-radius:24px}
+.calendar{background:var(--light);color:var(--ink);border-radius:24px;overflow:hidden;text-align:center;font:700 190px/1.2 var(--font-display)}
+.calendar span{display:block;background:var(--accent);padding:16px 70px;font:700 55px/1 var(--font-text)}
+.shot-in video,.shot-in img{display:block;width:100%}
 .shot .frame{position:absolute;border:6px solid var(--accent);border-radius:14px;box-shadow:0 0 0 9999px rgba(var(--bg-rgb),.35);opacity:0}
 .steps{display:flex;flex-direction:column;gap:26px;align-self:stretch}
 .step{display:flex;align-items:center;gap:26px;background:var(--light);color:var(--bg);font:700 60px/1.1 var(--font-text);padding:26px 34px;border-radius:26px}
@@ -195,7 +203,9 @@ function act(el, at){
   if (k === 'check') qa('.tick', el).forEach(function(t, i){
     tl.fromTo(t, {scale:0}, {scale:1, duration:0.3, ease:'back.out(2.2)'}, at + i * 0.3); });
   if (k === 'fill') tl.fromTo(q('.track i', el), {scaleX:0}, {scaleX:+el.dataset.value, duration:1.4, ease:'power2.inOut'}, at);
-  if (k === 'count') {
+  if (k === 'lock') tl.fromTo(q('i', el), {y:-65}, {y:0, duration:0.22, ease:'power4.in'}, at);
+  if (k === 'icon') tl.fromTo(el, {scale:0.6}, {scale:1, duration:0.4, ease:'back.out(2)'}, at);
+  if (k === 'count' || k === 'calendar') {
     var num = q('.num', el), state = {v: +el.dataset.from}, to = +el.dataset.to;
     var show = function(){ num.textContent = Math.round(state.v).toLocaleString(lang); };
     show();

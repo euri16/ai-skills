@@ -35,7 +35,7 @@ An effect earns its place when it points at what is being said (a color, an arro
 
 ## Screen layouts
 
-Three ways of dividing the frame: two for pieces with the creator on camera and a third for pieces without a camera take. One is chosen per piece in the edit proposal and kept; changing layout mid-video is a device, not an oversight, and it is marked.
+Three ways of dividing the frame: two for pieces with the creator on camera and a third for pieces without a camera take. Plan each beat separately. Use split for commentary on evidence, graphics alone for detail and full camera for personal reactions.
 
 1. **Visuals around the creator (default).** The creator to camera and the visuals float around them or pass behind them, as the principle above describes.
 

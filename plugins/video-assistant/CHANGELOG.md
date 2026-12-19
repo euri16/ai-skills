@@ -2,6 +2,19 @@
 
 All notable changes to the video-assistant plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-19
+
+### Added
+
+- Search a local effects index and Openverse, save license receipts and synthesize cut and card cues.
+- Rank and crop cover frames by expression. Build visual scenes with supporting text, animated graphics, silent footage and leveled music.
+- Upload to R2 with curl and verify public files before recording their URLs.
+
+### Changed
+
+- Copy video when joining compatible cuts. Choose layouts per beat and refine news hooks and spoken scripts.
+- Read recording columns by label, update repository links and check for Python 3.11.
+
 ## [1.3.1] - 2026-12-18
 
 ### Added

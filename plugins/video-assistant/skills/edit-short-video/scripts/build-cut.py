@@ -66,7 +66,8 @@ FPS, SR = 30, 48000
 MARGIN = 0.05                       # s kept away from another attempt of the same clip
 FADE_IN, FADE_OUT = 0.008, 0.012    # s of audio fade on each segment
 ENC = ["-c:v", "libx264", "-crf", "10", "-g", "15", "-pix_fmt", "yuv420p",
-       "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"]
+       "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
+       "-video_track_timescale", str(FPS * 512)]
 
 
 def fail(msg):
@@ -99,7 +100,8 @@ def sample_count(path):
 def cut_segment(src, start, frames, vf, out, audio=True):
     """`frames` frames of src from second `start`, framed with vf; PCM audio with its fades. Reused if nothing changed.
     With vf None the segment is audio only (a WAV of exactly `frames` frames of sound)."""
-    key = json.dumps([src, round(start, 4), frames, vf, audio, FADE_IN, FADE_OUT])
+    key = json.dumps([os.path.relpath(src, os.path.dirname(out)), os.stat(src).st_mtime_ns,
+                      round(start, 4), frames, vf, audio, FADE_IN, FADE_OUT, ENC])
     stamp = out + ".key"
     if os.path.exists(out) and os.path.exists(stamp) and open(stamp).read() == key:
         return
@@ -278,7 +280,7 @@ def build(args, piece, plan):
     seg_dir = os.path.join(out_dir, "assets/segments")
     os.makedirs(seg_dir, exist_ok=True)
     voice_only = getattr(args, "voice_only", False)
-    ext = "wav" if voice_only else "mkv"
+    ext = "wav" if voice_only else "mov"
     hold = round((args.hold_start or 0) * FPS)
     if hold < 0:
         fail("--hold-start cannot be negative")
@@ -325,15 +327,22 @@ def build(args, piece, plan):
             fail(f"voice.wav has {got} samples and the cut adds up to {want}")
         write_cut(out_dir, name, frame, segments, hold)
         return
-    # Join with the concat filter: each segment enters with its exact frames and its audio cut to the same duration
-    inputs, graph = [], ""
-    for k, (path, total) in enumerate(parts):
-        inputs += ["-i", path]
-        graph += (f"[{k}:v]setpts=PTS-STARTPTS,trim=end_frame={total},setpts=N/{FPS}/TB[v{k}];"
-                  f"[{k}:a]asetpts=PTS-STARTPTS,apad,atrim=0:{total / FPS:.6f}[a{k}];")
-    graph += "".join(f"[v{k}][a{k}]" for k in range(len(parts))) + f"concat=n={len(parts)}:v=1:a=1[v][a]"
-    run(["ffmpeg", "-v", "error", "-y"] + inputs + ["-filter_complex", graph, "-map", "[v]", "-map", "[a]"] + ENC +
-        ["-c:a", "aac", "-b:a", "192k", "-ar", str(SR), master])
+    # Round cumulative boundaries once so fractional frame durations never drift.
+    listing, at, formats = ["ffconcat version 1.0"], 0, set()
+    for path, total in parts:
+        formats.add(subprocess.check_output([
+            "ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+            "stream=codec_name,profile,width,height,pix_fmt,time_base", "-of", "csv=p=0", path]))
+        micros = round((at + total) * 1e6 / FPS) - round(at * 1e6 / FPS)
+        listing.extend([f"file '{os.path.basename(path)}'", f"duration {micros / 1e6:.6f}"])
+        at += total
+    if len(formats) != 1:
+        fail("Video segments must share dimensions, codec, profile, pixel format and time base")
+    concat = os.path.join(seg_dir, "concat.txt")
+    with open(concat, "w") as stream:
+        stream.write("\n".join(listing) + "\n")
+    run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-i", concat, "-map", "0:v", "-map", "0:a",
+         "-c:v", "copy", "-video_track_timescale", str(FPS * 512), "-c:a", "aac", "-b:a", "192k", "-ar", str(SR), master])
     got = frame_count(master)
     if got != frame:
         fail(f"clip.mp4 has {got} frames and the cut adds up to {frame}")

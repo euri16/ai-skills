@@ -124,11 +124,6 @@ The formats are the workspace's own (`editorial/`); these rows are common ones. 
 
 ## Search terms
 
-The terms of the tables above work in every source:
-
-- **uisfx**, for interface moments: most situations have a cue with the same name (a click is `press`; `notification`, `success`, `error`, `warning` and `loading` are themselves). `python3 -I scripts/uisfx.py list --cue <cue>` shows it in every style.
-- **Freesound** (`scripts/freesound-search.sh "<term>"`): `--min 0.1 --max 1.5` for system SFX, `--min 20 --max 120` for beds, `--tag loop` for loops, and `--sort rating_desc` (the default) or `downloads_desc`.
-- **Pixabay**, searched by the user: give them the search links, `https://pixabay.com/sound-effects/search/<term>/` for effects and `https://pixabay.com/music/search/<term>/` for music (spaces as `%20`). For music, search by character and instrument ("warm acoustic guitar", "uplifting folk", "lofi chill"), and ask the user to read on each track page its genre, mood, movement, duration and whether it says "Content ID Registered". A track longer than the piece needs no loop.
-- **Mixkit and Incompetech**: the same terms in their own search.
+Use these terms in the local index and Openverse.
 
 Always have the top three results reviewed by listening.

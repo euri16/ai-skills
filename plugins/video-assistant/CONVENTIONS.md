@@ -6,7 +6,7 @@ None of these files is mandatory. A skill reads what exists, skips what does not
 
 ## Workspace overrides
 
-Read `video-assistant.json` in the workspace root before using any skill. Run scripts there or set `WORKSPACE_ROOT` to its absolute path. Omitted keys keep the defaults below. Install `analyze-video` alongside other skills for the shared Python and shell reader. Standalone editing and cover tools retain their defaults without it. Review launchers before running them. Never store secrets here.
+Read `video-assistant.json` in the workspace root before using any skill. Run scripts there or set `WORKSPACE_ROOT` to its absolute path. The example below shows overrides. Omitted keys keep the defaults in README.md. Install `analyze-video` alongside other skills for the shared Python and shell reader. Standalone editing and cover tools retain their defaults without it. Review launchers before running them. Never store secrets here.
 
 ```json
 {
@@ -34,14 +34,16 @@ Read `video-assistant.json` in the workspace root before using any skill. Run sc
   "commands": {
     "transcribe": "transcribe {audio} --words --format json --language {language} --prompt {prompt}",
     "chrome": "scripts/chrome", "hyperframes": "scripts/hyperframes",
-    "matte": "scripts/matte {video} --out {masks}", "music": "scripts/music"
+    "matte": "scripts/matte {video} --out {masks}"
   }
 }
 ```
 
 - **paths** locates resources from the root. Read the relevant guides, including integration instructions, before planning. A specific file wins over its parent folder. `hooks` replaces `editorial/hook-references.md`. Optional `concepts` and `integration` point to reference material and operating instructions. `workMedia` is an optional scratch folder. `tokens` replaces the template’s example CSS. `pieceResearch` is relative to each piece (default `research.md`). Keep `bufferRegistry` (default `.buffer-state/media.json`) out of git. `BUFFER_STATE_DIR` overrides it with that directory’s `media.json`.
 - **names** replaces individual workspace folder or file names everywhere in the layout, including examples in references. Use `cover-` for the cover prefix and `-archive.mp4`, `-light.mp4` or `-buffer.mp4` for export suffixes. Keep plugin files, URLs, HyperFrames internals and JSON data keys unchanged. For existing projects compare schemas before writing. Convert a copy of incompatible data and verify choices, cuts and approvals against the originals.
-- **fields** replaces record labels, section names and status words literally, including `Caption`, `Buffer`, `Source` and `Hook`. Use English keys from the script template (including `For recording` and `Speaker`) for script pages. Map `open`, `none`, `Round`, `chosen` and `Chosen hook` for spoken cues and hook choices. `fillerPhrases` extends the transcription filter with literal phrases. **tokens** maps CSS roles to local custom properties or RGB triples for `--bg-rgb` and `--accent-rgb`. Link the kit stylesheets and alias the roles in compositions.
+- **fields** replaces record labels, section names and status words literally, including `Caption`, `Buffer`, `Source` and `Hook`. Use English keys from the script template (including `For recording` and its columns `Clip`, `Part`, `Speaker`, `Sentence` and `How to say it` in any order) for script pages. Map `open`, `none`, `Round`, `chosen` and `Chosen hook` for spoken cues and hook choices. `fillerPhrases` extends the transcription filter with literal phrases. **tokens** maps CSS roles to local custom properties or RGB triples for `--bg-rgb` and `--accent-rgb`. Link the kit stylesheets and alias the roles in compositions.
+- **cover** controls expression ranking and cropping. Defaults are `{"interval":0.5,"count":3,"minEye":0.018,"mouth":0.06,"smile":0.25,"size":[1080,1920],"faceHeight":0.32,"centerY":0.38}`. Sample interval is in seconds. Minimum eye opening and target lip gap are fractions of face width. Smile weights mouth width. Face height and vertical center are fractions of the output height.
+- **paths.sfxPool** points to a folder with an [effects index](skills/find-video-audio/references/sources-and-licenses.md). **audio.openverseEnv** names an environment variable containing JSON with `client_id` and `client_secret`. **audio.openverseFile** names an external JSON file with the same keys. The variable takes precedence. Omit both for anonymous access.
 - **commands** replaces the corresponding example commands. Use a single executable for Chrome and a CLI prefix for HyperFrames. Executables containing a slash resolve from the root. Quote paths with spaces inside CLI prefixes. Use a wrapper for shell logic. Environment overrides win. The transcription command prints Whisper JSON and the matte command writes numbered masks. The agent runs music and other optional tools as documented by the workspace.
 
 ## Layout

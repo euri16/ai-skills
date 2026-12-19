@@ -58,20 +58,20 @@ else
   else report heaac missing "HE-AAC encoder" "comes with ffmpeg on macOS; elsewhere sudo apt install fdkaac"; fi
 fi
 
-# Python 3.9+, numpy and Pillow for the python3 on the PATH
+# Python 3.11+, numpy and Pillow for the python3 on the PATH
 if have python3; then
   pyv=$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null)
-  if python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' 2>/dev/null; then
-    report python ok "python3 3.9 or later" "Python $pyv"
+  if python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; then
+    report python ok "python3 3.11 or later" "Python $pyv"
   else
-    report python missing "python3 3.9 or later" "Python $pyv is too old: $(pkg python python3)"
+    report python missing "python3 3.11 or later" "Python $pyv is too old: $(pkg python python3)"
   fi
   if python3 -c 'import numpy' 2>/dev/null; then report numpy ok "numpy (python3)" ""
   else report numpy missing "numpy (python3)" "python3 -m pip install --user numpy"; fi
   if python3 -c 'import PIL' 2>/dev/null; then report pillow ok "Pillow (python3)" ""
   else report pillow missing "Pillow (python3)" "python3 -m pip install --user Pillow"; fi
 else
-  report python missing "python3 3.9 or later" "$(pkg python python3)"
+  report python missing "python3 3.11 or later" "$(pkg python python3)"
   report numpy missing "numpy (python3)" "needs python3"
   report pillow missing "Pillow (python3)" "needs python3"
 fi
@@ -135,7 +135,7 @@ fi
 
 # Codex CLI, signed in, for image generation
 if have codex; then
-  if codex_out=$(codex login status 2>&1); then report codex ok "Codex CLI, signed in" "uses your OpenAI account"
+  if codex login status >/dev/null 2>&1; then report codex ok "Codex CLI, signed in" "uses your OpenAI account"
   else report codex missing "Codex CLI, signed in" "run codex login (an OpenAI account)"; fi
 else
   report codex missing "Codex CLI, signed in" "npm install -g @openai/codex, then codex login (an OpenAI account)"
@@ -152,22 +152,21 @@ if [ -n "${BUFFER_API_KEY:-}" ]; then report buffer ok "BUFFER_API_KEY" "set"
 else report buffer missing "BUFFER_API_KEY" "a Buffer account; create a key at https://publish.buffer.com/settings/api and export it"; fi
 if [ -n "${BUFFER_TIMEZONE:-}" ]; then report tz ok "BUFFER_TIMEZONE" "set"
 else report tz missing "BUFFER_TIMEZONE" "export BUFFER_TIMEZONE=<IANA zone>, or write '- Time zone:' in each piece.md"; fi
-if [ -n "${BUFFER_R2_BUCKET:-}" ] && [ -n "${BUFFER_R2_PUBLIC_URL:-}" ] && have wrangler; then
-  report media ok "media store for Buffer" "Cloudflare R2 (wrangler)"
-elif [ -n "${BLOB_READ_WRITE_TOKEN:-}" ] && have vercel; then
+if [ -n "${BUFFER_R2_BUCKET:-}" ] && [ -n "${BUFFER_R2_PUBLIC_URL:-}" ] && have curl &&
+    { { [ -n "${CLOUDFLARE_ACCOUNT_ID:-}" ] && [ -n "${CLOUDFLARE_API_TOKEN:-}" ]; } || have wrangler; }; then
+  report media ok "media store for Buffer" "Cloudflare R2"
+elif [ -n "${BLOB_READ_WRITE_TOKEN:-}" ] && have curl && have vercel; then
   report media ok "media store for Buffer" "Vercel Blob (vercel CLI)"
 else
-  report media missing "media store for Buffer" "Cloudflare R2: BUFFER_R2_BUCKET, BUFFER_R2_PUBLIC_URL and wrangler; or Vercel Blob: BLOB_READ_WRITE_TOKEN and the vercel CLI"
+  report media missing "media store for Buffer" "curl plus Cloudflare R2: BUFFER_R2_BUCKET, BUFFER_R2_PUBLIC_URL and either CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN or wrangler; or Vercel Blob: BLOB_READ_WRITE_TOKEN and the vercel CLI"
 fi
-if [ -n "${FREESOUND_API_KEY:-}" ]; then report freesound ok "FREESOUND_API_KEY" "set"
-else report freesound missing "FREESOUND_API_KEY" "a Freesound account; request a key at https://freesound.org/apiv2/apply"; fi
 
 # What each skill requires and what it can do without. The Prerequisites section of each SKILL.md is the full list.
 rules="analyze-video|ffmpeg x264 python uv chrome|
 buffer-api|node18 buffer|ffmpeg tz media
 design-reel-cover|ffmpeg python chrome|uv cwebp
 edit-short-video|ffmpeg x264 vp9 heaac python uv node22 hyperframes|cwebp pages
-find-video-audio|ffmpeg python numpy curl pages|uv freesound
+find-video-audio|ffmpeg python numpy curl pages|uv
 generate-ai-images|codex python pillow|uv ffmpeg
 recommend-video-hook||
 research-content-topic||
