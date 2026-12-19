@@ -379,7 +379,7 @@ const USAGE = `schedule: schedules an approved piece from social/<piece>/ in Buf
   schedule cover <piece> [--channel instagram|tiktok|youtube]
   schedule sync [<piece>] [--write]
 
-Environment: BUFFER_API_KEY; to upload media, BUFFER_R2_BUCKET and BUFFER_R2_PUBLIC_URL (with wrangler) or
+Environment: BUFFER_API_KEY; to upload media, BUFFER_R2_BUCKET and BUFFER_R2_PUBLIC_URL (via curl or wrangler) or
   BLOB_READ_WRITE_TOKEN (with the vercel CLI); BUFFER_TIMEZONE (when piece.md sets no zone),
   BUFFER_SECONDARY_TIMEZONE, BUFFER_QUEUE_LIMIT, BUFFER_YOUTUBE_CATEGORY (when the YouTube section has no
   "- Category:"), BUFFER_STATE_DIR, WORKSPACE_ROOT (default: current directory), BUFFER_API_URL, BUFFER_ORGANIZATION.`;

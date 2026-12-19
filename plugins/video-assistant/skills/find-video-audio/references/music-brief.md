@@ -1,4 +1,4 @@
-# Sound brief, music taste, beds and local generation
+# Sound brief, music taste and beds
 
 ## Brief template
 
@@ -26,7 +26,7 @@ Format: <educational | demo | opinion | progress log | sketch | another format o
 - Candidates: <file, source, license, attribution>
 
 ### Pending
-- <manual downloads the user has to do, sounds no source had, music to generate>
+- <missing cues or tracks>
 ```
 
 ## The brand's taste in background music
@@ -49,10 +49,10 @@ Per track it gives tempo and beat steadiness, key, integrated loudness and loudn
 
 They are measurements, not listening: the user confirms the profile by ear before it is written, and it is measured again when new tracks get used. A candidate or a generated song is compared against it with the same script.
 
-## How to describe music to search for it or generate it
+## How to describe music to search for it
 
 - Mood in two words and a functional reference ("explanation background, not the lead"), not an artist.
-- BPM by format (table in `sound-catalog.md`) and by the brand's taste; for generation, ask for a specific value.
+- Choose BPM by format and brand preference.
 - Instrumentation by exclusion: "no heavy drums, no vocals, no brass".
 - Structure: the groove from the first second, so the voice comes in within 1 s, a stable body and an ending that allows a dry cut or a 400 ms fade. A lift where the piece turns is made with the levels of the bed ("Levels by time"), not asked of the track.
 - Duration: the video's plus 2 s of margin.
@@ -80,7 +80,7 @@ The whole file is never repeated: most tracks have an intro and an ending (often
 uv run -q --with librosa --with soundfile python -I scripts/music-loop.py <track> --bpm <N> --length <seconds> --out social/<piece>/edit/candidates/music/<name>-bed.wav [--fade 3]
 ```
 
-- `--bpm` is the track's tempo (from its page, the generation command or `music-profile.py`); the script tracks the beat near it and folds half or double tempo. `--length` is the video's duration plus 2 s. `--fade` is the final fade (0.4 s by default; about 3 s if the piece itself loops).
+- `--bpm` is the track's tempo (from its page, `music-profile.py`); the script tracks the beat near it and folds half or double tempo. `--length` is the video's duration plus 2 s. `--fade` is the final fade (0.4 s by default; about 3 s if the piece itself loops).
 - It keeps the longest stretch of whole bars inside the body (4-bar phrases first, then 2) whose join holds, joins it with a 0.3 s constant-gain crossfade, keeps the peak under -1 dBFS and writes a 48 kHz WAV. The track itself is never written over.
 - Its JSON report gives the loop points, the bars, the repeats and the join measurements. `join_ok` false means no stretch held: the bed is discarded and another track is chosen. Every bed goes on the choice page so the user hears the join.
 
@@ -91,19 +91,3 @@ The bed enters the mix at a fixed volume, with its levels by time already applie
 ```bash
 ffmpeg -y -i bed.wav -af "volume='if(lt(t,<t1>),0.28,if(lt(t,<t2>),0.18,0.05))':eval=frame,aresample=48000" -ac 2 bed-levels.wav
 ```
-
-## Local generation
-
-Only when no source has a fitting track and `MUSIC_GEN_COMMAND` is set. The variable holds a command, a script the user writes around the music model they run (on this machine or on a machine with a GPU), that takes these flags and writes a WAV:
-
-```bash
-"$MUSIC_GEN_COMMAND" --prompt "<English tags>" --instrumental --seconds 30 --bpm 96 --key "C major" --seed 7 \
-  --out social/<piece>/edit/candidates/music/<name>-seed7.wav
-```
-
-If the command also writes a JSON next to the WAV with the prompt, the seed and the model, keep it; if not, record them in the inventory row. The same seed repeats a song and another seed gives a variant. Generate a short song (around 30 s) and loop it into the bed with `music-loop.py`: the memory a model like ACE-Step 1.5 needs grows with the length of the song, and a loop of one song on whole bars sounds continuous.
-
-- **Prompt:** the brand's taste in English tags: the family of the track, the instrument that carries the texture, the mood and what the music is for, and always the loop tags `steady groove from the first beat, constant energy, no build-up, no breakdown, no fade out, seamless loop`. With ACE-Step 1.5, a 30 s song without them closes with a fade of 6 to 10 s, and with them the tail stays between 1.5 and 3 s.
-- **BPM:** one that makes the song a whole number of bars (seconds × BPM / 240 in 4/4): at 30 s, a multiple of 8 such as 88, 96, 104 or 112. A model does not always keep the tempo it is asked for (ACE-Step 1.5 can come out a third faster), and `music-loop.py` reports the one it measures.
-- **Before use:** the bed goes through `audio-check.sh`, the choice page and the user's ear like any candidate. Because the training data of these models is not disclosed, listen for a resemblance to a known song before publishing. What the model's license and the law say about a generated song is in "Local generation" of `sources-and-licenses.md`.
-- **Register:** an inventory row with origin "generated locally (<model>)", the prompt, the seed and the date; an optional line in the caption ("Labeling generated audio" in `sources-and-licenses.md`).

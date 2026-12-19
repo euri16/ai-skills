@@ -94,10 +94,10 @@ figure the user declares in `BUFFER_QUEUE_LIMIT`.
   post is created (reads duration and size) and again when publishing. A URL
   that expires or is deleted before then makes the publication fail.
 - Where the CLI uploads local files (`blobPut`): Cloudflare R2 when
-  `BUFFER_R2_BUCKET` and `BUFFER_R2_PUBLIC_URL` are set and `wrangler` is
-  installed (`wrangler r2 object put <bucket>/<prefix><file> --remote`, with
-  the file's content type, so the bucket serves `image/jpeg` or `video/mp4`
-  and not `application/octet-stream`); otherwise Vercel Blob (`vercel blob
+  `BUFFER_R2_BUCKET` and `BUFFER_R2_PUBLIC_URL` are set. Use curl with
+  `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` or a Wrangler login. Send
+  the file’s content type. Verify HTTP 200 and exact Content-Length before
+  registration and delete failed uploads. The fallback is Vercel Blob (`vercel blob
   put --access public`) with `BLOB_READ_WRITE_TOKEN`. `BUFFER_MEDIA=r2|vercel`
   forces one. Each upload gets a unique name and is public at its URL until
   it is deleted. The registry records the store and the key of each file,

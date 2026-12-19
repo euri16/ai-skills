@@ -131,7 +131,6 @@ Both default to the key itself. Use exact English keys.
 | `chrome` | Detect Chrome or Chromium | One executable path, without flags or embedded quotes. |
 | `hyperframes` | Verified HyperFrames version via npx | CLI prefix including any fixed arguments. |
 | `matte` | Fast on macOS, portrait elsewhere | Use both `{video}` and `{masks}` or receive them as trailing arguments. Write numbered masks. |
-| `music` | No local generator | Command supporting the [music brief](skills/find-video-audio/references/music-brief.md). |
 
 **fillerPhrases** defaults to `[]`. Add literal phrases to the built-in transcription filter.
 
@@ -144,7 +143,7 @@ Some skills work through services you sign up for yourself. Each has its own ter
 | [OpenAI](https://openai.com), signed in to the [Codex CLI](https://github.com/openai/codex) | generate-ai-images | Generating and editing images |
 | [Buffer](https://buffer.com) | buffer-api, schedule-social-piece | Scheduling and publishing on Instagram, TikTok and YouTube |
 | [Cloudflare R2](https://developers.cloudflare.com/r2/) or [Vercel Blob](https://vercel.com/docs/vercel-blob) | buffer-api, schedule-social-piece | Hosting the media Buffer downloads, since Buffer only takes public URLs |
-| [Freesound](https://freesound.org) (optional) | find-video-audio | Searching sound effects; its API terms cover non-commercial use only |
+| [Openverse](https://openverse.org) (optional account) | find-video-audio | Search effects and music with higher request limits |
 
 Everything else runs on your computer: transcription, cutouts, rendering and the choice pages are local.
 
@@ -164,7 +163,7 @@ macOS or Linux. `check-setup` checks all of this for you.
 | Node.js 18+ (22+ for HyperFrames) | buffer-api, schedule-social-piece, HyperFrames |
 | [HyperFrames](https://github.com/heygen-com/hyperframes) | edit-short-video (composition and rendering, through `npx` at the version in `skills/edit-short-video/assets/hyperframes-verified.txt`) |
 | [Codex CLI](https://github.com/openai/codex) | generate-ai-images |
-| `wrangler` (Cloudflare) or the [Vercel CLI](https://vercel.com/docs/cli) | buffer-api, schedule-social-piece (uploading local media to Cloudflare R2, or to Vercel Blob when R2 is not configured) |
+| curl 7.84+ plus Cloudflare credentials (`CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`), a Wrangler login or the [Vercel CLI](https://vercel.com/docs/cli) | buffer-api, schedule-social-piece (uploading local media to Cloudflare R2, or to Vercel Blob when R2 is not configured) |
 
 A remote engine is only ever an optional override through an environment variable.
 
@@ -178,8 +177,7 @@ A remote engine is only ever an optional override through an environment variabl
 | `BLOB_READ_WRITE_TOKEN` | buffer-api, schedule-social-piece | To upload local media to Vercel Blob when R2 is not configured |
 | `BUFFER_YOUTUBE_CATEGORY` | buffer-api, schedule-social-piece | For YouTube, unless the piece has `- Category:` |
 | `BUFFER_ORGANIZATION`, `BUFFER_QUEUE_LIMIT`, `WORKSPACE_ROOT`, `BUFFER_STATE_DIR`, `BUFFER_SECONDARY_TIMEZONE`, `BUFFER_API_URL`, `BUFFER_MEDIA`, `BUFFER_R2_PREFIX`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | buffer-api, schedule-social-piece | No |
-| `FREESOUND_API_KEY` | find-video-audio | To search Freesound (its API terms cover non-commercial use) |
-| `MUSIC_GEN_COMMAND` | find-video-audio | No: a command that generates a song locally (flags in `references/music-brief.md`) |
+| `audio.openverseEnv` or `audio.openverseFile` in the workspace configuration | find-video-audio | Name of a JSON credentials variable or path outside the repository. See CONVENTIONS.md for `paths.sfxPool`. |
 | `WHISPER_MODEL`, `WHISPER_DEVICE` | analyze-video | No: faster-whisper model (default `large-v3-turbo`; `small` or `medium` on a slow CPU) and device (`cpu` or `cuda`) on computers other than an Apple Silicon Mac |
 | `TRANSCRIBE_COMMAND` | analyze-video | No: another transcription engine instead of the local one; it prints Whisper-style JSON with word times |
 | `WHISPER_VOCABULARY`, `WHISPER_LANGUAGE`, `VOICE_PITCH_RANGE` | analyze-video | No: names and terms for the transcription, default language, pitch range of the voice |

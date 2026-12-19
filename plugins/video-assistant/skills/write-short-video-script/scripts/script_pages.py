@@ -2,9 +2,7 @@
 the pages.
 
 script.md and hooks.md have their headings, field names and column names in the user's language. Map headings and
-labels in the workspace's video-assistant.json under fields. The tables are
-read by position, so their column names can be in any language: "For recording" is Clip | Part | Sentence | How to say
-it, and the alternatives of hooks.md are # | Template | What stops the scroll | Spoken line | Second line | Frame 0 |
+labels in the workspace's video-assistant.json under fields. Match recording headers by label in any order. The alternatives of hooks.md are # | Template | What stops the scroll | Spoken line | Second line | Frame 0 |
 On-screen text | Score.
 
 The pages' own texts are LABELS, in English. To show them in the user's language, write labels.json in the pages'
@@ -422,17 +420,22 @@ def parse_script(path):
             break
         if s:
             out["notes"].append(plain(s.lstrip("-* ")))
-    speaker = next((i for i, h in enumerate(headers)
-                    if plain(h).lower() in labels_for("Speaker", "Who")), None)
-    if len(headers) - int(speaker is not None) >= 3:
-        for r in rows:
-            who = plain(r.pop(speaker)) if speaker is not None else ""
-            sentence = plain(r[2])
-            if not sentence:
-                continue
-            how = plain(r[3]) if len(r) > 3 else ""
-            out["clips"].append({"clip": plain(r[0]) or f"{len(out['clips']) + 1:02d}", "part": plain(r[1]),
-                                 "speaker": who, "sentence": sentence, "how": how, "open": is_open(how)})
+    columns = {plain(h).lower(): i for i, h in enumerate(headers)}
+
+    def cell(row, *keys):
+        for key in keys:
+            i = columns.get(workspace.field(key).lower())
+            if i is not None and i < len(row):
+                return plain(row[i])
+        return ""
+
+    for row in rows:
+        sentence = cell(row, "Sentence")
+        if sentence:
+            how = cell(row, "How to say it", "How")
+            out["clips"].append({"clip": cell(row, "Clip") or f"{len(out['clips']) + 1:02d}",
+                                 "part": cell(row, "Part"), "speaker": cell(row, "Speaker", "Who"),
+                                 "sentence": sentence, "how": how, "open": is_open(how)})
 
     beat = None
     for ln in sec.get("unified", "").splitlines():

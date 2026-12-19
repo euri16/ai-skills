@@ -66,7 +66,7 @@ It lists the video skills and the orchestrator skills and asks which to install 
 
 ### Outside accounts
 
-Some video skills work through services you sign up for yourself, each with its own terms and pricing: an OpenAI account signed in to the Codex CLI (`generate-ai-images`), Buffer (`buffer-api`, `schedule-social-piece`), Cloudflare R2 or Vercel Blob to host the media Buffer downloads, and optionally Freesound (`find-video-audio`). Keys are read from environment variables and never printed. The plugin creates no account and pays for nothing; see [what each one is for](plugins/video-assistant/README.md#outside-accounts).
+Some video skills work through services you sign up for yourself, each with its own terms and pricing: an OpenAI account signed in to the Codex CLI (`generate-ai-images`), Buffer (`buffer-api`, `schedule-social-piece`), Cloudflare R2 or Vercel Blob to host the media Buffer downloads, and optionally Openverse (`find-video-audio`). Keys are read from environment variables or external credentials files and never printed. The plugin creates no account and pays for nothing; see [what each one is for](plugins/video-assistant/README.md#outside-accounts).
 
 ## Orchestrator pattern
 

@@ -29,6 +29,86 @@ class Workspace(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return result.stdout
 
+    def test_brand_folder_and_environment(self):
+        self.config(paths={"brand": "custom"})
+        for brand in ("custom", "override"):
+            folder = self.root / brand / "assets/fonts"
+            folder.mkdir(parents=True)
+            (folder / "fonts.css").touch()
+            if brand == "override":
+                self.env["BRAND_DIR"] = str(self.root / brand)
+            else:
+                self.env.pop("BRAND_DIR", None)
+            self.command(sys.executable, "-c", """
+import runpy, sys
+sys.path.insert(0, sys.argv[1])
+page = runpy.run_path(sys.argv[1] + '/serve-choice-page.py')
+assert page['find_brand_fonts']('.') == sys.argv[2]
+""", SKILLS / "analyze-video/scripts", folder)
+
+    def fake_curl(self, source):
+        curl = self.root / "curl"
+        curl.write_text(f"#!{sys.executable}\nimport sys, os, json, pathlib\n" + source)
+        curl.chmod(0o700)
+        self.env["PATH"] = str(self.root) + os.pathsep + self.env["PATH"]
+
+    def test_public_upload(self):
+        self.env.update(BUFFER_R2_BUCKET="test", BUFFER_R2_PUBLIC_URL="https://media.example/",
+                        CLOUDFLARE_ACCOUNT_ID="account", CLOUDFLARE_API_TOKEN="test-secret", BUFFER_MEDIA="r2")
+        self.fake_curl("""
+assert 'test-secret' not in str(sys.argv)
+if '-X' in sys.argv:
+    assert 'test-secret' in sys.stdin.read() and 'Expect:' in sys.argv and '-K' in sys.argv
+    method = sys.argv[sys.argv.index('-X') + 1]
+    with open('calls', 'a') as log:
+        print(method, file=log)
+    print('200', end='')
+else:
+    print(os.environ['PUBLIC'], end='')
+""")
+        (self.root / "clip.mp4").write_bytes(b"abc")
+        cli = SKILLS / "buffer-api/scripts/buffer.mjs"
+        for public in ("403:3", "200:", "200:2", "200:3"):
+            self.env["PUBLIC"] = public
+            self.command("node", "--input-type=module", "-e", """
+import assert from 'node:assert/strict';
+const {blobPut} = await import(process.argv[1]);
+if (process.env.PUBLIC === '200:3') assert.match(blobPut('clip.mp4'), /^https:/);
+else assert.throws(() => blobPut('clip.mp4'), /failed verification/);
+""", cli)
+            registry = json.loads((self.root / ".state/media.json").read_text())
+            self.assertEqual(len(registry["blobs"]), int(public == "200:3"))
+        self.assertEqual((self.root / "calls").read_text().split(), ["PUT", "DELETE"] * 3 + ["PUT"])
+
+    def test_audio(self):
+        scripts = SKILLS / "find-video-audio/scripts"
+        self.config(paths={"sfxPool": "."}, audio={"openverseEnv": "TEST_CREDS"})
+        self.command(sys.executable, scripts / "synth-cue.py", "cut", "hit.wav")
+        (self.root / "index.json").write_text(json.dumps([dict(file="hit.wav", tags=["dry"], license="CC0")]))
+        search = (sys.executable, scripts / "audio-search.py")
+        self.fake_curl("""
+import shutil
+if 'auth_tokens' in sys.argv[-1]:
+    assert 'client_secret=private' in sys.stdin.read() and 'private' not in str(sys.argv)
+    print('{"access_token":"sample"}')
+elif 'api.openverse.org' in sys.argv[-1]:
+    assert 'Bearer sample' in sys.stdin.read()
+    print(json.dumps(dict(id=sys.argv[-1].split('/')[-2], source='jamendo', title='Song',
+          creator='Artist', license='by', license_version='3.0', filetype='mp32',
+          license_url='https://creativecommons.org/licenses/by/3.0/',
+          url='https://audio.example/song', foreign_landing_url='https://example.org/song')))
+else:
+    shutil.copy('hit.wav', sys.argv[sys.argv.index('-o') + 1])
+""")
+        self.assertIn("hit.wav", self.command(*search, "sfx", "dry hit CC0"))
+        self.env["TEST_CREDS"] = '{"client_id":"test","client_secret":"private"}'
+        uid = "00000000-0000-4000-8000-000000000001"
+        self.command(*search, "music", uid, "--download", "tracks")
+        receipt = json.loads((self.root / f"tracks/{uid}.license.json").read_text())
+        self.assertIn("Artist", receipt["credit"])
+        self.assertIn("CC BY 3.0", receipt["credit"])
+        self.assertTrue((self.root / f"tracks/{uid}.mp3").exists())
+
     def test_examples(self):
         for doc in ["CONVENTIONS.md", "skills/edit-short-video/references/visual-video.md"]:
             text = (PLUGIN / doc).read_text()
@@ -117,7 +197,7 @@ with page['ThreadingHTTPServer'](('127.0.0.1', 0), handler) as server:
         self.config(names={"cut.json": "timeline.json"}, paths={"tokens": "kit.css"},
                     tokens={"--font-text": "--font-body"})
         (self.root / "kit.css").write_text(":root{--font-body:serif}")
-        (self.root / "music.wav").touch()
+        self.command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=1", "music.wav")
         out = self.root / "project"
         spec = {"music": "music.wav", "scenes": [{"text": "A < B"}, {"text": "C", "transition": "side"}]}
         for voiced in (False, True):
@@ -125,12 +205,14 @@ with page['ThreadingHTTPServer'](('127.0.0.1', 0), handler) as server:
                 (out / "voice.wav").touch()
                 (out / "timeline.json").write_text(json.dumps({"master": "voice.wav", "duration": 5,
                     "segments": [{"words": [{"w": "A", "t0": 0}, {"w": "C", "t0": 3}]}]}))
-                spec.update(voice=True, captions=[{"text": "C", "start": 3, "duration": 1}])
+                spec.update(voice=True, captions=[{"text": "*C*", "start": 3, "duration": 1}])
                 for i, scene in enumerate(spec["scenes"]):
                     scene["word"] = i
             (self.root / "spec.json").write_text(json.dumps(spec))
             self.command(sys.executable, EDIT / "build-visual.py", "spec.json", out)
             self.command(sys.executable, EDIT / "verify-scenes.py", out)
+            if voiced:
+                self.assertIn("<em>C</em>", (out / "index.html").read_text())
             self.assertIn("A &lt; B", (out / "index.html").read_text())
             self.assertIn("var(--font-body)", (out / "assets/brand.css").read_text())
 
@@ -235,7 +317,7 @@ else:
     def test_custom_script(self):
         self.config(fields={"For recording": "Recording notes", "Speaker": "Presenter", "Date": "Day"})
         (self.root / "script.md").write_text("# Test\n- Day: 2026-10-10\n## Recording notes\n"
-            "| Clip | Part | Sentence | How | Presenter |\n| 1 | Hook | Hello | Fast | Molly |\n| 2 | B1 | World |\n")
+            "| Sentence | Clip | Part | How | Presenter |\n| Hello | 1 | Hook | Fast | Molly |\n| World | 2 | B1 |\n")
         self.command(sys.executable, SKILLS / "write-short-video-script/scripts/review-script.py", ".")
         page = (self.root / "edit/script/review-script.html").read_text()
         for word in ("Molly", "World", "2026-10-10"):
@@ -248,7 +330,7 @@ else:
             (self.root / d).mkdir()
         (self.root / "fonts/fonts.css").write_text(":root{--font-body:serif}")
         (self.root / "design/tokens.css").write_text('@import url("../fonts/fonts.css");')
-        (self.root / "bed.wav").touch()
+        self.command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=1", "bed.wav")
         (self.root / "spec.json").write_text(json.dumps({"music":"bed.wav",
             "scenes":[{"text":"Blue sky", "emphasis":"sky"}],
             "sounds":[{"file":"bed.wav","scene":1,"duration":0.1,"offset":-1}]}))

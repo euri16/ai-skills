@@ -19,7 +19,7 @@ The creator is the person who appears in the videos; the user is who decides and
 
 Check these when the skill is invoked, before doing anything else. Check that environment variables are set without printing their values. If a required item is missing, stop and tell the user, in their language, what is missing, what this skill needs it for and how to set it up. If an optional item is missing, say once what will be skipped and continue without it. Never replace a missing item with invented values. If everything is in place, continue without mentioning this check.
 
-`CONVENTIONS.md` and the example brand `examples/crumb-theory/` named below are at the root of the video-assistant plugin, two folders above this skill's folder; when this skill was installed without the plugin, they are at https://github.com/euri16/ai-skills/tree/main/plugins/video-assistant.
+`CONVENTIONS.md` and the example brand `examples/crumb-theory/` named below are at the root of the video-assistant plugin, two folders above this skill's folder; when this skill was installed without the plugin, they are at https://github.com/euryperez-io/ai-skills/tree/main/plugins/video-assistant.
 
 | Item | Required | Used for | How to set it up |
 |---|---|---|---|
@@ -158,6 +158,8 @@ Commands below are run from the workspace root; `<skills>` is the folder where t
    for t in 1.75 8 17.9; do ffmpeg -v error -y -ss "$t" -i "<video>" -frames:v 1 <work>/frames/f_$t.png; done
    ffmpeg -v error -y -i "<video>" -vf "fps=1,scale=270:-2,tile=6x5" <work>/frames/sheet-%02d.png
    ```
+   For a single face, run `uv run --python 3.11 --with 'mediapipe<0.10.22' python scripts/expressions.py <video> <work>/faces`. It ranks open eyes, mouth opening, smile width and sharpness, then fits the top frames to the cover slot. Check the first recommendation against the intended expression and show the alternatives. Without Face Mesh, use the frame sheet.
+
    The user chooses every image that goes on the cover, the same as takes and sounds: the photo of the subject and each background (event, place or topic). The agent never picks one for them, not even when it is "obviously" the best. Build one candidates sheet per role (the subject, and each background the concept uses), each candidate with a visible label (the time `frames.sh` prints, or a number or letter; for still photos, a small HTML grid rendered with `scripts/render.sh`), open the sheets together with their folder (or send them through the channel the user follows the conversation from, when they are on another device) and say per candidate what it offers: expression, sharpness, whether the key object is visible, whether burned-in subtitles get in the way (moments between sentences usually come out without subtitles). Mark a recommendation, never a preselection.
    **Plan approval (mandatory).** Present the concepts, with the recommendation, and the candidate sheets together, and ask with the structured question tool of the agent in use (for example `AskUserQuestion`) which concept or concepts get composed and, as separate questions in the same call, which candidate goes in each role, so the image is chosen as explicitly as the concept. Do not cut out, compose or render before that approval, unless the user expressly asks to skip this step. If during composition an image has to change (a background that does not read, a better photo found later), show the new candidates and ask again before using it.
 3. **Cutout.** When the concept has the subject cut out:
