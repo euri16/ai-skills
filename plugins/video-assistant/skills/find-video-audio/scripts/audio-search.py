@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 from urllib.parse import urlencode, urlsplit
 from uuid import UUID
 
@@ -31,8 +32,26 @@ def local(query):
     return found
 
 
+def failure(endpoint, status, text):
+    try:
+        detail = json.loads(text)
+        detail = detail.get("detail") or detail.get("error") or ""
+    except (ValueError, AttributeError):
+        detail = ""
+    said = f" Openverse says: {str(detail)[:200]}" if detail else ""
+    if status == 429:
+        return ("Openverse quota exhausted (HTTP 429): wait for it to reset before more requests. "
+                "An application whose email is not verified has the anonymous quota." + said)
+    if endpoint == "auth_tokens/token/" and status in (400, 401):
+        return (f"Openverse rejected the credentials (HTTP {status}): check client_id and client_secret "
+                "in the file or variable the workspace configuration names." + said)
+    if status == 401:
+        return "Openverse rejected the access token (HTTP 401): run the command again." + said
+    return f"Openverse request failed (HTTP {status})." + said
+
+
 def request(endpoint, data=None, token=None):
-    args = ["curl", "-q", "-fsS", "--max-time", "40", "-A", "video-assistant/1.4"]
+    args = ["curl", "-q", "-sS", "--max-time", "40", "-A", "video-assistant/1.4", "-w", "\n%{http_code}"]
     body = None
     if data:
         args += ["--data-binary", "@-"]
@@ -41,26 +60,55 @@ def request(endpoint, data=None, token=None):
         args += ["-K", "-"]
         body = 'header = "Authorization: Bearer ' + token + '"\n'
     result = subprocess.run(args + [API + endpoint], input=body, text=True, stdout=subprocess.PIPE)
-    if result.returncode:
-        raise SystemExit("Openverse request failed. On HTTP 429 wait for the quota to reset.")
-    return json.loads(result.stdout)
+    text, _, status = result.stdout.rpartition("\n")
+    if result.returncode or not status.isdigit():
+        print("Could not reach Openverse", file=sys.stderr)
+        raise SystemExit(3)
+    if status != "200":
+        raise SystemExit(failure(endpoint, int(status), text))
+    return json.loads(text)
 
 
-def authenticate():
+def credentials():
+    """The configured credentials as JSON text and where they came from, or (None, None)."""
     settings = CONFIG.get("audio", {})
-    raw = os.getenv(settings.get("openverseEnv", ""))
-    if not raw and settings.get("openverseFile"):
-        path = Path(settings["openverseFile"]).expanduser().resolve()
+    name = settings.get("openverseEnv")
+    if name and os.getenv(name):
+        return os.environ[name], f"variable {name}"
+    if settings.get("openverseFile"):
+        path = (ROOT / Path(settings["openverseFile"]).expanduser()).resolve()
         if path.is_relative_to(ROOT):
             raise SystemExit("Keep Openverse credentials outside the workspace")
         if path.is_file():
-            raw = path.read_text()
+            return path.read_text(), str(path)
+        print(f"Openverse credentials file not found: {path}", file=sys.stderr)
+    return None, None
+
+
+def authenticate(quiet=False):
+    raw, origin = credentials()
     if not raw:
-        print("Anonymous Openverse quota: 20 requests/minute, 200/day", file=sys.stderr)
+        if not quiet:
+            print("Anonymous Openverse quota: 20 requests/minute, 200/day", file=sys.stderr)
         return None
-    creds = json.loads(raw)
-    return request("auth_tokens/token/", {"grant_type": "client_credentials",
-                   "client_id": creds["client_id"], "client_secret": creds["client_secret"]})["access_token"]
+    try:
+        creds = json.loads(raw)
+        data = {"grant_type": "client_credentials",
+                "client_id": creds["client_id"], "client_secret": creds["client_secret"]}
+    except (ValueError, KeyError, TypeError):
+        raise SystemExit(f"Openverse credentials in {origin} must be JSON with client_id and client_secret")
+    return request("auth_tokens/token/", data)["access_token"]
+
+
+def key_state():
+    """Print anonymous, unverified or verified for the configured credentials."""
+    token = authenticate(quiet=True)
+    if not token:
+        print("anonymous")
+        return
+    # Cloudflare caches /v1/rate_limit/ regardless of the token: a unique query string skips the cache.
+    info = request(f"rate_limit/?nocache={time.time_ns()}", token=token)
+    print("verified" if info.get("verified") else "unverified", info.get("rate_limit_model", ""))
 
 
 def download(row, folder):
@@ -99,11 +147,17 @@ def download(row, folder):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kind", choices=SOURCES)
-    parser.add_argument("query", help="Search words, or Openverse UUID with --download")
+    parser.add_argument("kind", choices=[*SOURCES, "credentials"],
+                        help="credentials prints anonymous, unverified or verified")
+    parser.add_argument("query", nargs="?", help="Search words, or Openverse UUID with --download")
     parser.add_argument("--download", type=Path, metavar="FOLDER")
     parser.add_argument("--online", action="store_true", help="Continue after reviewing local results")
     args = parser.parse_args()
+    if args.kind == "credentials":
+        key_state()
+        return
+    if not args.query:
+        parser.error("the query is required")
     if args.kind == "sfx" and not args.download and not args.online:
         hits = local(args.query)
         if hits:

@@ -88,20 +88,52 @@ else assert.throws(() => blobPut('clip.mp4'), /failed verification/);
         search = (sys.executable, scripts / "audio-search.py")
         self.fake_curl("""
 import shutil
-if 'auth_tokens' in sys.argv[-1]:
+def reply(body, status=200):
+    assert sys.argv[sys.argv.index('-w') + 1] == '\\n%{http_code}'
+    sys.stdout.write(json.dumps(body) + '\\n' + str(status))
+url = sys.argv[-1]
+if 'auth_tokens' in url:
     assert 'client_secret=private' in sys.stdin.read() and 'private' not in str(sys.argv)
-    print('{"access_token":"sample"}')
-elif 'api.openverse.org' in sys.argv[-1]:
+    status = int(os.environ.get('TOKEN_STATUS', 200))
+    reply({"access_token": "sample"} if status == 200 else {"error": "invalid_client"}, status)
+elif 'rate_limit' in url:
+    assert 'Bearer sample' in sys.stdin.read() and '?nocache=' in url
+    reply(dict(requests_this_minute=1, requests_today=1, rate_limit_model='standard',
+               verified=os.environ['VERIFIED'] == '1'))
+elif 'api.openverse.org' in url:
     assert 'Bearer sample' in sys.stdin.read()
-    print(json.dumps(dict(id=sys.argv[-1].split('/')[-2], source='jamendo', title='Song',
-          creator='Artist', license='by', license_version='3.0', filetype='mp32',
-          license_url='https://creativecommons.org/licenses/by/3.0/',
-          url='https://audio.example/song', foreign_landing_url='https://example.org/song')))
+    if os.environ.get('SEARCH_STATUS') == '429':
+        reply({"detail": "Request was throttled."}, 429)
+    else:
+        reply(dict(id=url.split('/')[-2], source='jamendo', title='Song',
+              creator='Artist', license='by', license_version='3.0', filetype='mp32',
+              license_url='https://creativecommons.org/licenses/by/3.0/',
+              url='https://audio.example/song', foreign_landing_url='https://example.org/song'))
 else:
     shutil.copy('hit.wav', sys.argv[sys.argv.index('-o') + 1])
 """)
         self.assertIn("hit.wav", self.command(*search, "sfx", "dry hit CC0"))
+        self.assertEqual(self.command(*search, "credentials"), "anonymous\n")
         self.env["TEST_CREDS"] = '{"client_id":"test","client_secret":"private"}'
+        for verified, state in (("0", "unverified standard\n"), ("1", "verified standard\n")):
+            self.env["VERIFIED"] = verified
+            self.assertEqual(self.command(*search, "credentials"), state)
+        setup = subprocess.run([SKILLS / "check-setup/scripts/check-setup.sh"], cwd=self.root, env=self.env,
+                               capture_output=True, text=True)
+        self.assertRegex(setup.stdout, r"ok +Openverse credentials +verified application \(standard rate limit\)")
+        self.env["TOKEN_STATUS"] = "401"
+        rejected = subprocess.run([*search, "credentials"], cwd=self.root, env=self.env, capture_output=True, text=True)
+        self.assertEqual(rejected.returncode, 1)
+        self.assertIn("rejected the credentials (HTTP 401)", rejected.stderr)
+        self.assertIn("invalid_client", rejected.stderr)
+        del self.env["TOKEN_STATUS"]
+        self.env["SEARCH_STATUS"] = "429"
+        throttled = subprocess.run([*search, "music", "calm"], cwd=self.root, env=self.env, capture_output=True,
+                                   text=True)
+        self.assertEqual(throttled.returncode, 1)
+        self.assertIn("quota exhausted (HTTP 429)", throttled.stderr)
+        self.assertNotIn("rejected", throttled.stderr)
+        del self.env["SEARCH_STATUS"]
         uid = "00000000-0000-4000-8000-000000000001"
         self.command(*search, "music", uid, "--download", "tracks")
         receipt = json.loads((self.root / f"tracks/{uid}.license.json").read_text())

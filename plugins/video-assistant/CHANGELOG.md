@@ -2,6 +2,17 @@
 
 All notable changes to the video-assistant plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.1] - 2026-12-19
+
+### Added
+
+- Guide to registering an Openverse application, storing its secret outside the workspace and verifying its email.
+- `check-setup` and `audio-search.py credentials` say whether the configured Openverse application is anonymous, unverified or verified.
+
+### Fixed
+
+- Openverse errors tell rejected credentials apart from an exhausted quota.
+
 ## [1.4.0] - 2026-12-19
 
 ### Added

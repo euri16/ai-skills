@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Checks what the skills of the video-assistant plugin need on this computer: ffmpeg and its encoders, Python and the
-# packages some scripts import, uv, Chrome, Node.js, HyperFrames, the Codex CLI and the keys the skills read from
-# environment variables (only whether they are set: values are never printed). Prints one line per item, with the
-# command that installs what is missing, and then, per installed skill, whether it is ready.
+# packages some scripts import, uv, Chrome, Node.js, HyperFrames, the Codex CLI, the keys the skills read from
+# environment variables (only whether they are set: values are never printed) and the Openverse application the
+# workspace names, if any (it asks Openverse for a token and says whether the application is verified). Run it from the
+# workspace root or set WORKSPACE_ROOT. Prints one line per item, with the command that installs what is missing, and
+# then, per installed skill, whether it is ready.
 #
 # Usage: check-setup.sh [--hyperframes]
 #   --hyperframes  also runs the HyperFrames CLI that edit-short-video uses ($HYPERFRAMES_CLI, or npx at the version in
@@ -13,7 +15,7 @@ run_hf=0
 case "${1:-}" in
   "") ;;
   --hyperframes) run_hf=1 ;;
-  -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   *) echo "Unknown argument: $1 (see --help)" >&2; exit 2 ;;
 esac
 
@@ -161,12 +163,33 @@ else
   report media missing "media store for Buffer" "curl plus Cloudflare R2: BUFFER_R2_BUCKET, BUFFER_R2_PUBLIC_URL and either CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN or wrangler; or Vercel Blob: BLOB_READ_WRITE_TOKEN and the vercel CLI"
 fi
 
+# Openverse credentials for find-video-audio: a token and key_info, read past Cloudflare's cache, say whether Openverse
+# verified the application. Without a verified application the searches get the anonymous quota.
+search="$skills_dir/find-video-audio/scripts/audio-search.py"
+guide="see Credentials in find-video-audio's references/sources-and-licenses.md"
+if [ ! -f "$search" ]; then
+  report openverse skipped "Openverse credentials" "find-video-audio is not installed"
+elif ! have python3 || ! have curl; then
+  report openverse skipped "Openverse credentials" "needs python3 and curl"
+else
+  ov=$(python3 "$search" credentials 2>&1); ov_rc=$?
+  ov_state=$(printf '%s\n' "$ov" | tail -n1)
+  ov_note=$(printf '%s\n' "$ov" | sed '$d' | paste -sd ' ' -)
+  case "$ov_rc:$ov_state" in
+    0:verified*) report openverse ok "Openverse credentials" "verified application (${ov_state#verified } rate limit)" ;;
+    0:unverified*) report openverse missing "Openverse credentials" "unverified: anonymous quota until the link in Openverse's email is opened; it cannot be resent, so register another application if it is lost" ;;
+    0:anonymous) report openverse missing "Openverse credentials" "${ov_note:-none in video-assistant.json}, so the anonymous quota (20/minute, 200/day); to register or point to them, $guide" ;;
+    3:*) report openverse skipped "Openverse credentials" "could not reach Openverse" ;;
+    *) report openverse missing "Openverse credentials" "$ov_state" ;;
+  esac
+fi
+
 # What each skill requires and what it can do without. The Prerequisites section of each SKILL.md is the full list.
 rules="analyze-video|ffmpeg x264 python uv chrome|
 buffer-api|node18 buffer|ffmpeg tz media
 design-reel-cover|ffmpeg python chrome|uv cwebp
 edit-short-video|ffmpeg x264 vp9 heaac python uv node22 hyperframes|cwebp pages
-find-video-audio|ffmpeg python numpy curl pages|uv
+find-video-audio|ffmpeg python numpy curl pages|uv openverse
 generate-ai-images|codex python pillow|uv ffmpeg
 recommend-video-hook||
 research-content-topic||
